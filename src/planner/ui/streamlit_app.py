@@ -27,7 +27,7 @@ import streamlit.components.v1 as components
 
 from planner.audiences import Segment, map_audience, visible_segments
 from planner.cases import Case, discover_case_dirs, load_case
-from planner.commitments import active_in, timeframe_dates
+from planner.commitments import active_in, floors_for, timeframe_dates
 from planner.config import load_env
 from planner.context import build_context
 from planner.demo import DEMO_CASES, canned_mapping, demo_response, has_canned
@@ -406,16 +406,24 @@ def screen_thinking() -> None:
     st.rerun()
 
 
-def constraints_for(run: dict[str, Any], resolved, overrides: set[str]) -> Constraints:
-    """The rules the plan must follow: brand guidelines plus what the user said."""
-    bundle = run["bundle"]
+def active_commitments(run: dict[str, Any], resolved) -> list:
     start, end = timeframe_dates(resolved.values.get("timeframe"))
+    return active_in(run["bundle"].commitments or [], start, end)
+
+
+def constraints_for(run: dict[str, Any], resolved, overrides: set[str]) -> Constraints:
+    """The rules the plan must follow: brand guidelines and agency rules, plus what the user
+    said, plus existing commitments as budget floors."""
+    bundle = run["bundle"]
+    # With budget options, each option is checked against the floors when its plan is built.
+    budget = None if resolved.values.get("budget_tiers") else resolved.values.get("budget_usd")
     return compose_constraints(
         guidelines=bundle.guidelines,
         agency_rules=bundle.agency_rules,
         user_exclusions=resolved.values.get("restricted_publishers") or [],
         overrides=overrides,
-        commitments=active_in(bundle.commitments or [], start, end),
+        commitments=active_commitments(run, resolved),
+        budget=budget,
     )
 
 
@@ -469,7 +477,7 @@ def chosen_tiers(resolved) -> list[dict[str, Any]]:
     return [t for t in tiers if tier_label(t) in saved]
 
 
-def render_tiers(resolved) -> bool:
+def render_tiers(resolved, floor_total: float = 0.0) -> bool:
     """Which of the offered budget tiers to plan (one plan each). True when ready to plan."""
     tiers = list(resolved.values.get("budget_tiers") or [])
     if not tiers:
@@ -482,6 +490,10 @@ def render_tiers(resolved) -> bool:
         default = [l for l in (saved if saved is not None else labels) if l in labels]
         picked = st.multiselect("Plan these options", labels, default=default, key="tiers_choice")
         st.session_state["saved_tiers"] = picked
+        for tier in tiers:
+            if tier_label(tier) in picked and tier["budget_usd"] < floor_total:
+                st.caption(f"⚠️ {tier_label(tier)} is below your existing commitments "
+                           f"(${floor_total:,.0f}), so I can't plan that option.")
     if not picked:
         st.caption("Pick at least one budget option to continue.")
     return bool(picked)
@@ -553,7 +565,7 @@ def screen_verify(run: dict[str, Any]) -> None:
     st.session_state["saved_choices"] = choices
     resolved = resolve(reconciled, choices)
     audience_ready = render_audience(run, reconciled["target_audience"].value or [])
-    tiers_ready = render_tiers(resolved)
+    tiers_ready = render_tiers(resolved, sum(f.amount for f in floors_for(active_commitments(run, resolved))))
     has_budget = resolved.values.get("budget_usd") is not None or bool(chosen_tiers(resolved))
     constraints = render_rules(run, resolved)
 
@@ -593,7 +605,8 @@ def screen_plan(run: dict[str, Any]) -> None:
     plans: list[tuple[str | None, Any, str | None]] = []  # (label, plan, problem)
     for label, amount in scenarios:
         try:
-            plan = build_dummy_plan({**resolved.values, "budget_usd": amount}, constraints=constraints)
+            plan = build_dummy_plan({**resolved.values, "budget_usd": amount}, constraints=constraints,
+                                    commitments=constraints.commitments)
             violations = validate_plan(plan, constraints)
         except PlanError as err:
             plans.append((label, None, str(err)))
@@ -638,6 +651,14 @@ def screen_plan(run: dict[str, Any]) -> None:
         if shown[0].excluded:
             st.caption("Left out because of your restrictions and brand guidelines: "
                        + ", ".join(shown[0].excluded) + ".")
+        committed = [l for l in shown[0].lines if l.committed]
+        if committed:
+            st.caption("Existing commitments are minimums, not limits: "
+                       + ", ".join(f"{l.publisher} gets at least ${l.committed:,.0f}" for l in committed)
+                       + ". The rest of the budget is spread across all eligible publishers.")
+        for name in shown[0].unplaced:
+            st.warning(f"You have a commitment with {name}, but I don't have it in my catalog, "
+                       "so I couldn't place it in the plan.")
         st.caption(
             "Illustrative draft: every number here is made up. The real plan will come from "
             "your inventory, pricing and an optimizer."

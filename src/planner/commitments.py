@@ -65,3 +65,26 @@ class Commitment:
             end=end,
             note=raw.get("note", ""),
         )
+
+
+@dataclass(frozen=True)
+class Floor:
+    """What the plan must give one publisher at least: every active commitment with it,
+    added together. A commitment is a floor, not a limit: the plan may give the publisher
+    more, and is not restricted to publishers we already have deals with."""
+
+    publisher: str
+    amount: float
+    deal_types: tuple[str, ...]
+
+
+def floors_for(commitments: "list[Commitment] | tuple[Commitment, ...]") -> list[Floor]:
+    from planner.names import norm_name
+
+    grouped: dict[str, list[Commitment]] = {}
+    for c in commitments:
+        grouped.setdefault(norm_name(c.publisher), []).append(c)
+    return [
+        Floor(cs[0].publisher, sum(c.remaining_usd for c in cs), tuple(sorted({c.deal_type for c in cs})))
+        for cs in grouped.values()
+    ]

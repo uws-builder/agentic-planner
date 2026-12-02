@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from planner.audiences import AudienceMapping, map_audience
 from planner.cases import Case
-from planner.commitments import active_in, timeframe_dates
+from planner.commitments import active_in, floors_for, timeframe_dates
 from planner.context import (
     AGENCY_RULES_UNAVAILABLE,
     COMMITMENTS_UNAVAILABLE,
@@ -180,7 +180,8 @@ def _tier_checks(case: Case, reconciled: Reconciled) -> list[Check]:
         bad = []
         for tier in tiers:
             try:
-                plan = build_dummy_plan({"budget_usd": tier["budget_usd"]}, constraints=constraints)
+                plan = build_dummy_plan({"budget_usd": tier["budget_usd"]}, constraints=constraints,
+                                        commitments=constraints.commitments)
                 if plan.total_budget != round(tier["budget_usd"]) or validate_plan(plan, constraints):
                     bad.append(tier["label"])
             except PlanError:
@@ -216,7 +217,8 @@ def _constraint_checks(case: Case, reconciled: Reconciled) -> list[Check]:
     if not isinstance(budget, (int, float)) or isinstance(budget, bool):
         budget = STAND_IN_BUDGET
     try:
-        plan = build_dummy_plan({"budget_usd": budget}, constraints=constraints)
+        plan = build_dummy_plan({"budget_usd": budget}, constraints=constraints,
+                                commitments=constraints.commitments)
         violations = validate_plan(plan, constraints)
         checks.append(
             Check(
@@ -224,6 +226,27 @@ def _constraint_checks(case: Case, reconciled: Reconciled) -> list[Check]:
                 "a plan built under the constraints passes the validator",
                 not violations,
                 "; ".join(v.reason for v in violations[:3]),
+            )
+        )
+        lines = {norm_name(line.publisher): line for line in plan.lines}
+        short = [
+            f.publisher for f in floors_for(constraints.commitments)
+            if norm_name(f.publisher) not in plan.unplaced_keys()
+            and (norm_name(f.publisher) not in lines or lines[norm_name(f.publisher)].budget < f.amount)
+        ]
+        checks.append(
+            Check(
+                "compose_constraints",
+                "every active commitment is met as a minimum, not a cap",
+                not short,
+                ", ".join(short),
+            )
+        )
+        checks.append(
+            Check(
+                "compose_constraints",
+                "every plan line is labeled Guaranteed",
+                all(line.buying_model == "Guaranteed" for line in plan.lines),
             )
         )
     except PlanError as err:

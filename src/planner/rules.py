@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable
 
 from planner.agency import AgencyRuleSet
-from planner.commitments import Commitment
+from planner.commitments import Commitment, floors_for
 from planner.guidelines import GuidelineSet, Rule
 from planner.names import norm_name
 
@@ -52,6 +52,7 @@ class Constraints:
     exclusions: tuple[Exclusion, ...]
     allowed_providers: tuple[str, ...] | None  # None = no allow-list; () = nothing satisfies
     notices: tuple[Notice, ...]
+    commitments: tuple[Commitment, ...] = ()  # active in the timeframe: each is a budget floor
 
     @property
     def blockers(self) -> list[Notice]:
@@ -97,6 +98,7 @@ def compose_constraints(
     overrides: Iterable[str] = (),
     commitments: Iterable[Commitment] = (),
     agency_rules: AgencyRuleSet | None = None,
+    budget: float | None = None,
 ) -> Constraints:
     """Combine brand guidelines and agency rules with what the user said into the rules the
     plan must follow. Both rule sets are treated alike: exclusions union, provider allow-lists
@@ -106,8 +108,10 @@ def compose_constraints(
     user_allowed_providers  audience providers the user said to use (None = no statement)
     requested_publishers    publishers the user explicitly asked to include
     overrides               soft-rule publishers the user chose to include anyway
-    commitments             commitments active in the plan's timeframe
+    commitments             commitments active in the plan's timeframe (each is a budget floor)
+    budget                  the single total budget, when known, so floors that can't fit are caught
     """
+    commitments = list(commitments)
     notices: list[Notice] = []
 
     # ---- publisher exclusions: union, strongest strength wins ----
@@ -206,7 +210,16 @@ def compose_constraints(
                     f"{_join(rule_labels).capitalize()} allow only {_join(allowed)} for audience data, "
                     f"so I'm not using {_join(dropped)}."))
 
-    return Constraints(exclusions=exclusions, allowed_providers=allowed, notices=tuple(notices))
+    # ---- floors against the budget ----
+    floor_total = sum(f.amount for f in floors_for(commitments))
+    if budget is not None and floor_total > budget:
+        notices.append(Notice(BLOCKER, "commitments_exceed_budget",
+            f"Your existing commitments add up to {_money(floor_total)}, which is more than the "
+            f"{_money(budget)} budget. I can't fit them, so the budget or the commitments need to change "
+            "before I can plan."))
+
+    return Constraints(exclusions=exclusions, allowed_providers=allowed, notices=tuple(notices),
+                       commitments=tuple(commitments))
 
 
 # ---- the validator ---------------------------------------------------------
@@ -224,6 +237,19 @@ def validate_plan(plan: Any, constraints: Constraints) -> list[Violation]:
     publisher the rules exclude."""
     enforced = {norm_name(e.publisher): e for e in constraints.exclusions if e.enforced}
     violations = []
+    unplaced = {norm_name(n) for n in getattr(plan, "unplaced", ())}
+    lines = {norm_name(line.publisher): line for line in plan.lines}
+    for floor in floors_for(constraints.commitments):  # a commitment is a minimum
+        key = norm_name(floor.publisher)
+        line = lines.get(key)
+        if line is None:
+            if key not in unplaced and key not in enforced:
+                violations.append(Violation(floor.publisher,
+                    f"{floor.publisher} has a {_money(floor.amount)} commitment but is not in the plan."))
+        elif line.budget < floor.amount:
+            violations.append(Violation(floor.publisher,
+                f"{floor.publisher} has a {_money(floor.amount)} commitment but the plan gives it "
+                f"only {_money(line.budget)}."))
     for line in plan.lines:
         entry = enforced.get(norm_name(line.publisher))
         if entry is not None:

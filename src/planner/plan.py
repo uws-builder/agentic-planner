@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from planner.commitments import Commitment, Floor, floors_for
 from planner.names import norm_name as _norm
 from planner.rules import Constraints
 from planner.summarize import LABELS, format_value
@@ -68,6 +69,9 @@ class PlanLine:
     impressions: float
     reach: float  # unique households
     frequency: float
+    buying_model: str = "Guaranteed"  # every line is labeled Guaranteed for now
+    committed: float = 0.0  # existing commitment dollars this line must at least cover
+    deal_types: tuple[str, ...] = ()  # the deal types of those commitments (PG, DIO)
 
 
 @dataclass(frozen=True)
@@ -78,16 +82,44 @@ class Plan:
     total_reach: float  # deduplicated
     blended_frequency: float
     excluded: tuple[str, ...]
+    unplaced: tuple[str, ...] = ()  # commitment publishers we have no catalog entry for
+
+    def unplaced_keys(self) -> set[str]:
+        return {_norm(n) for n in self.unplaced}
+
+
+def allocate(total: int, weights: list[float], floors: list[float]) -> list[float]:
+    """Split `total` by weight, but give line i at least floors[i]. A line whose weighted
+    share falls below its floor is pinned at the floor and the rest is re-split among the
+    others, repeating until every line meets its floor."""
+    pinned: dict[int, float] = {}
+    while True:
+        free = [i for i in range(len(weights)) if i not in pinned]
+        rest = total - sum(pinned.values())
+        weight_sum = sum(weights[i] for i in free)
+        shares = {i: rest * weights[i] / weight_sum for i in free} if free else {}
+        newly = [i for i in free if floors[i] > shares[i]]
+        if not newly:
+            break
+        for i in newly:
+            pinned[i] = floors[i]
+    return [pinned[i] if i in pinned else shares[i] for i in range(len(weights))]
 
 
 def build_dummy_plan(
     values: dict[str, Any],
     catalog: tuple[CatalogEntry, ...] = CATALOG,
     constraints: Constraints | None = None,
+    commitments: "tuple[Commitment, ...] | list[Commitment]" = (),
 ) -> Plan:
     """With `constraints`, exactly the publishers it currently enforces are left out
     (hard rules, plus soft rules the user hasn't overridden). Without it, only the
-    user's own restricted publishers are."""
+    user's own restricted publishers are.
+
+    `commitments` (active in the timeframe) are budget floors: each committed publisher
+    gets at least its remaining amount, and the rest of the budget is split across all
+    eligible publishers as usual. A commitment with a publisher we can't place (not in
+    the catalog, or excluded) is listed in `unplaced` instead of silently dropped."""
     budget = values.get("budget_usd")
     if not isinstance(budget, (int, float)) or isinstance(budget, bool) or budget <= 0:
         raise PlanError("I still need a budget before I can draft a plan.")
@@ -102,13 +134,36 @@ def build_dummy_plan(
     if not eligible:
         raise PlanError("Every publisher I know about is excluded by your restrictions.")
 
-    weight_sum = sum(e.weight for e in eligible)
+    floors: dict[str, Floor] = {}
+    unplaced: list[str] = []
+    eligible_names = {_norm(e.name) for e in eligible}
+    for floor in floors_for(commitments):
+        if _norm(floor.publisher) in eligible_names:
+            floors[_norm(floor.publisher)] = floor
+        else:
+            unplaced.append(floor.publisher)
+    floor_total = sum(f.amount for f in floors.values())
+    if floor_total > total:
+        raise PlanError(
+            f"Your existing commitments add up to {money(floor_total)}, which is more than the "
+            f"{money(total)} budget, so I can't fit them."
+        )
+
+    weights = [e.weight for e in eligible]
+    floor_amounts = [floors[_norm(e.name)].amount if _norm(e.name) in floors else 0.0 for e in eligible]
+    raw = allocate(total, weights, floor_amounts)
     step = 1000 if total >= 50_000 else 100
-    budgets = [round(total * e.weight / weight_sum / step) * step for e in eligible]
-    budgets[budgets.index(max(budgets))] += total - sum(budgets)  # make it add up exactly
+    budgets = [
+        int(max(round(share / step) * step, round(fl))) if fl else int(round(share / step) * step)
+        for share, fl in zip(raw, floor_amounts)
+    ]
+    # make it add up exactly, adjusting the line with the most room above its floor
+    slack = [b - fl for b, fl in zip(budgets, floor_amounts)]
+    budgets[slack.index(max(slack))] += total - sum(budgets)
 
     lines = []
     for entry, line_budget in sorted(zip(eligible, budgets), key=lambda p: -p[1]):
+        floor = floors.get(_norm(entry.name))
         impressions = line_budget / entry.cpm * 1000
         lines.append(
             PlanLine(
@@ -119,6 +174,8 @@ def build_dummy_plan(
                 impressions=impressions,
                 reach=impressions / entry.frequency,
                 frequency=entry.frequency,
+                committed=floor.amount if floor else 0.0,
+                deal_types=floor.deal_types if floor else (),
             )
         )
 
@@ -131,6 +188,7 @@ def build_dummy_plan(
         total_reach=total_reach,
         blended_frequency=total_impressions / total_reach,
         excluded=excluded,
+        unplaced=tuple(unplaced),
     )
 
 
@@ -145,16 +203,22 @@ def households(count: float) -> str:
     return f"{count / 1_000_000:.2f}M" if count >= 1_000_000 else f"{count / 1000:.0f}K"
 
 
+def buying_model_text(line: PlanLine) -> str:
+    if line.committed:
+        return f"{line.buying_model} ({'/'.join(line.deal_types)}, {money(line.committed)} committed)"
+    return line.buying_model
+
+
 def plan_table_markdown(plan: Plan) -> str:
-    rows = ["| Publisher | Type | Budget | Share | Unique reach (HH) | Avg frequency |",
-            "| --- | --- | ---: | ---: | ---: | ---: |"]
+    rows = ["| Publisher | Type | Buying model | Budget | Share | Unique reach (HH) | Avg frequency |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: |"]
     for line in plan.lines:
         rows.append(
-            f"| {line.publisher} | {line.kind} | {money(line.budget)} | {line.share:.0%} | "
-            f"{households(line.reach)} | {line.frequency:.1f}x |"
+            f"| {line.publisher} | {line.kind} | {buying_model_text(line)} | {money(line.budget)} | "
+            f"{line.share:.0%} | {households(line.reach)} | {line.frequency:.1f}x |"
         )
     rows.append(
-        f"| **Total** | | **{money(plan.total_budget)}** | **100%** | "
+        f"| **Total** | | | **{money(plan.total_budget)}** | **100%** | "
         f"**{households(plan.total_reach)}** (deduplicated) | **{plan.blended_frequency:.1f}x** |"
     )
     return "\n".join(rows)
