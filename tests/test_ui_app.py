@@ -77,7 +77,7 @@ def test_screen_1_is_the_input_page():
     assert at.button(key="build").label == "Build media plan"
     assert at.text_area(key="chat_text").disabled  # demo mode locks the inputs
     assert "Summit Ridge Outdoors" in at.text_area(key="chat_text").value
-    assert button_keys(at) == {"build", "start_over"}
+    assert button_keys(at) == {"build", "start_over", "open_rules"}
 
 
 # ---- screen 2 --------------------------------------------------------------

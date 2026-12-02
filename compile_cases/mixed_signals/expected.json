@@ -1,0 +1,34 @@
+{
+  "description": "Tricky wording: 'never' (hard), 'try to stay away' with an exception (soft), 'ideally' (soft provider preference), a retail partner that must NOT become an exclusion, and brand-safety and format terms we can't express.",
+  "kind": "brand_guidelines",
+  "document": "compile_cases/mixed_signals/document.txt",
+  "rules": [
+    {
+      "type": "publisher_exclusion",
+      "strength": "hard",
+      "values": [
+        "Alpha Net",
+        "Gamma Sports",
+        "Gamma Kids"
+      ]
+    },
+    {
+      "type": "publisher_exclusion",
+      "strength": "soft",
+      "values": [
+        "Beta TV"
+      ]
+    },
+    {
+      "type": "audience_provider_allow",
+      "strength": "soft",
+      "values": [
+        "Orion Audiences"
+      ]
+    }
+  ],
+  "unsupported_contains": [
+    "PG-13",
+    "15 or 30 seconds"
+  ]
+}

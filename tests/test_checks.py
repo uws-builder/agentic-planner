@@ -52,7 +52,7 @@ def failed_tasks(checks: list[Check]) -> set[str]:
 
 
 def test_task_ids_and_names_are_unique():
-    assert len(set(TASK_IDS)) == len(TASK_IDS) == 15
+    assert len(set(TASK_IDS)) == len(TASK_IDS) == 16
     assert len({t.name for t in TASKS}) == len(TASKS)
 
 
@@ -79,6 +79,12 @@ def test_every_task_has_checks_in_a_full_run():
         case = load_case(CASES_DIR / name)
         replies = [copy.deepcopy(demo_response(name)), copy.deepcopy(canned_mapping(name))]
         results[name] = run_case(case, ScriptedClient(replies))
+    from planner.cases import discover_compile_dirs, load_compile_case
+    from planner.checks import run_compile_case
+    from planner.demo import compile_client
+
+    for d in discover_compile_dirs():
+        results[f"compile:{d.name}"] = run_compile_case(load_compile_case(d), compile_client(d.name))
     assert uncovered_tasks(results) == []
 
 
@@ -131,7 +137,7 @@ def test_the_grid_lists_every_task_and_marks_gaps():
     grid = format_grid({case.name: results_for(case, demo_response(case.name))})
     for task in TASKS:
         assert task.name in grid
-    assert "Covered: 13 of 15 tasks." in grid  # the two mapping steps are not in this partial run
+    assert "Covered: 13 of 16 tasks." in grid  # mapping and compile steps are not in this partial run
     assert "Not covered yet:" in grid
 
 
@@ -152,7 +158,7 @@ def test_the_runner_script_exits_zero_on_the_free_run():
         capture_output=True, text=True, cwd=ROOT,
     )
     assert out.returncode == 0, out.stdout + out.stderr
-    assert "Covered: 15 of 15 tasks." in out.stdout
+    assert "Covered: 16 of 16 tasks." in out.stdout
 
 
 # ---- the chat-only cases -----------------------------------------------------

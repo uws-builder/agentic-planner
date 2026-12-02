@@ -66,6 +66,18 @@ what is excluded (the names as given always stay excluded, so a wrong or failed 
 removes an exclusion), and every id it returns is checked against the catalog. The planner
 confirms the result on the Verify screen.
 
+### Rules from prose
+
+Brand guidelines and agency rules arrive as prose. They are compiled into the structured rules
+above at upload, with a person in the loop: the model **proposes**, code **validates** each
+proposal (the quote must appear verbatim in the document, the names must appear there, the type
+and strength must be known) and cross-checks hard vs soft against the wording, and a person
+**reviews** every rule (keep, reject, edit) before it is saved. Code refuses to save until every
+proposed rule has a decision. Statements that can't be expressed yet (brand safety, formats,
+billing) are listed as "not captured" so they are not silently lost. When wording is genuinely
+ambiguous ("any other provider needs written sign-off"), the model says so in a note for the
+reviewer instead of guessing quietly.
+
 ## What works today
 
 - Three-screen Streamlit UI: **Input** (chat + RFP) → **Verify** (summary, conflicts, audience
@@ -80,18 +92,21 @@ confirms the result on the Verify screen.
 - Rule composition and a plan validator, including commitment floors.
 - A dummy deterministic plan generator that honors the composed constraints; every line is
   labeled Guaranteed.
+- A rules screen (sidebar: **Add rules from a document**): compile a document, review each
+  proposed rule, save; the reviewed rules apply to plans for the rest of the session.
 - A task-by-case eval grid (below) and commit safeguards.
 
 ## What is not built yet
 
 - Real planning: the plan is deterministic dummy data. There is no optimizer or real inventory.
 - Choosing inventory (which publishers and placements) beyond the dummy catalog.
-- Compiling brand-guideline and agency-rule prose into rules at upload (fixtures stand in).
+- Saving reviewed rules permanently: they last for the session; fixtures stand in as the system of record.
+- Rule types beyond publisher exclusions and approved audience providers (brand safety, formats).
 - Judge-graded evals for subjective quality such as audience relevance.
 
 ## Evals
 
-The system is broken into 15 tasks (read the RFP, load guidelines, extract candidates, resolve
+The system is broken into 16 tasks (read the RFP, load guidelines, extract candidates, resolve
 the goal, map the audience, compose constraints, confirm the summary, and so on). Every check
 is tagged to one task, so the eval grid is a task-by-case table:
 
@@ -102,7 +117,8 @@ is tagged to one task, so the eval grid is a task-by-case table:
 
 The free run proves the code around the model (reconciliation, rules, floors, summary). Only
 `--live` measures the model. Cases live in `cases/`, one folder each: inputs, expected values,
-and canned replies for the free run. Tests include planted faults (an invented segment id, a
+and canned replies for the free run. `compile_cases/` holds prose documents with the rules they
+should compile to; they appear in the grid as `compile:<name>` columns. Tests include planted faults (an invented segment id, a
 plan below a commitment floor, a model that silently picks one of two goals) to prove the
 checks can actually fail.
 
@@ -144,6 +160,7 @@ src/planner/
   tiers.py                budget tiers: their own small model call
   audiences.py            audience mapping with the boundary filter and id validation
   publishers.py           publisher mapping: name, alias and parent matching, then the model
+  compile.py              prose rules -> proposed rules, validation, and the review step
   model.py                model client interface, scripted client, Anthropic client
   rules.py                rule composition and plan validator
   commitments.py, guidelines.py, agency.py, services.py
@@ -154,6 +171,7 @@ src/planner/
   ui/streamlit_app.py     the three screens
 scripts/run_evals.py      the eval grid
 cases/                    eval cases: inputs, expected values, canned replies
+compile_cases/            prose rule documents and the rules they should compile to
 fixtures/                 made-up advertisers, commitments, guidelines, agency rules, catalogs
 tests/                    unit, UI (Streamlit AppTest) and safeguard tests
 githooks/                 pre-commit and pre-push checks

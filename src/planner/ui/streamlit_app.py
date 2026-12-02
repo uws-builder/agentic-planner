@@ -26,11 +26,21 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from planner.audiences import Segment, map_audience, visible_segments
-from planner.cases import Case, discover_case_dirs, load_case
+from planner.cases import Case, discover_case_dirs, discover_compile_dirs, load_case, load_compile_case
 from planner.commitments import active_in, floors_for, timeframe_dates
+from planner.compile import (
+    AGENCY,
+    BRAND,
+    KINDS,
+    Decision,
+    apply_review,
+    compile_rules,
+    to_agency_rule_set,
+    to_guideline_set,
+)
 from planner.config import load_env
 from planner.context import build_context
-from planner.demo import DEMO_CASES, has_canned, scripted_client
+from planner.demo import DEMO_CASES, compile_client, has_canned, scripted_client
 from planner.model import AnthropicClient, ModelCallError
 from planner.names import norm_name
 from planner.publishers import Publisher, exclusion_names, map_publishers
@@ -44,6 +54,8 @@ from planner.services import (
     FakeCommitments,
     FakeGuidelines,
     FakePublisherCatalog,
+    OverridingAgencyRules,
+    OverridingGuidelines,
 )
 from planner.summarize import (
     LABELS,
@@ -99,7 +111,8 @@ def demo_names() -> list[str]:
 def reset_all() -> None:
     """Back to a clean screen 1 with nothing remembered."""
     for key in ("phase", "submitted", "run", "run_sig", "saved_choices", "saved_overrides",
-                "saved_segments", "saved_tiers", "saved_publishers", "draft_chat", "pdf_choice", "error"):
+                "saved_segments", "saved_tiers", "saved_publishers", "draft_chat", "pdf_choice", "error",
+                "reviewed_guidelines", "reviewed_agency", "compiled", "rules_message"):
         st.session_state.pop(key, None)
     for key in [k for k in st.session_state if str(k).startswith("choice_")]:
         del st.session_state[key]
@@ -125,7 +138,10 @@ st.session_state.setdefault("saved_choices", {})
 
 
 def signature(sub: dict[str, Any]) -> tuple:
-    return (sub["mode"], sub["case_name"], sub["chat_text"], sub["pdf_path"])
+    # reviewed rules change what a run means, so they are part of what makes two runs the same
+    reviewed = (tuple(sorted(sub.get("reviewed_guidelines", {}))), tuple(sorted(sub.get("reviewed_agency", {}))),
+                sub.get("rules_version", 0))
+    return (sub["mode"], sub["case_name"], sub["chat_text"], sub["pdf_path"], reviewed)
 
 
 # ---- pipeline --------------------------------------------------------------
@@ -139,8 +155,8 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
         pdf_path=sub["pdf_path"],
         advertiser=sub["advertiser"],
         commitments_service=FakeCommitments(),
-        guideline_store=FakeGuidelines(),
-        agency_store=FakeAgencyRules(),
+        guideline_store=OverridingGuidelines(FakeGuidelines(), sub.get("reviewed_guidelines", {})),
+        agency_store=OverridingAgencyRules(FakeAgencyRules(), sub.get("reviewed_agency", {})),
     )
     timings["gather"] = time.perf_counter() - t
 
@@ -221,6 +237,7 @@ with st.sidebar:
             else "⚠️ No `ANTHROPIC_API_KEY` found. Add it to `.env`."
         )
     st.checkbox("Show debug details", key="debug")
+    st.button("Add rules from a document", key="open_rules", on_click=go, args=("rules",))
     st.button("Start over", key="start_over", on_click=reset_all)
     st.divider()
     st.caption(f"Extraction schema v{SCHEMA_VERSION}")
@@ -342,6 +359,8 @@ def screen_input() -> None:
                 "together a media plan with you.")
     if st.session_state.get("error"):
         st.error(st.session_state["error"])
+    if st.session_state.get("rules_message"):
+        st.success(st.session_state["rules_message"])
 
     if "chat_text" not in st.session_state:  # widget state is dropped when you leave the screen
         st.session_state["chat_text"] = st.session_state.get(
@@ -387,6 +406,9 @@ def screen_input() -> None:
             "advertiser": advertiser,
             "mode": mode,
             "case_name": st.session_state["case_name"],
+            "reviewed_guidelines": dict(st.session_state.get("reviewed_guidelines", {})),
+            "reviewed_agency": dict(st.session_state.get("reviewed_agency", {})),
+            "rules_version": st.session_state.get("rules_version", 0),
         }
         st.session_state["draft_chat"] = chat_text
         st.session_state["submitted"] = sub
@@ -750,6 +772,117 @@ def screen_plan(run: dict[str, Any]) -> None:
     restart_col.button("Start over", key="plan_start_over", on_click=reset_all)
 
 
+def screen_rules() -> None:
+    """Upload a prose rules document, compile it into structured rules, and review every rule
+    before it is used. The model only proposes; nothing applies until you save."""
+    st.subheader("Add rules from a document")
+    st.markdown("Pick a brand-guidelines or agency-rules document. I'll propose structured rules, "
+                "and nothing is used until you review each one and save.")
+    loaded = {d.name: load_compile_case(d) for d in discover_compile_dirs()}
+    # the Summit Ridge documents first: saved rules apply to the advertiser in your session
+    samples = dict(sorted(loaded.items(), key=lambda kv: (not kv[0].startswith(("summit", "peak")), kv[0])))
+    with st.container(border=True):
+        choice = st.selectbox("Sample document", list(samples), key="rules_sample")
+        sample = samples[choice]
+        kind = sample.kind
+        text = sample.text
+        if mode == REAL:
+            upload = st.file_uploader("Or upload your own (txt or PDF)", type=["txt", "pdf"], key="rules_upload")
+            pasted = st.text_area("Or paste the text", key="rules_paste", height=120)
+            kind = st.radio("What is it?", [BRAND, AGENCY], format_func=lambda k: KINDS[k], key="rules_kind")
+            if upload is not None:
+                if upload.name.lower().endswith(".pdf"):
+                    from planner.ingest.pdf import pdf_to_text
+
+                    tmp = Path(tempfile.mkdtemp()) / upload.name
+                    tmp.write_bytes(upload.getvalue())
+                    text = pdf_to_text(tmp).text
+                else:
+                    text = upload.getvalue().decode("utf-8", errors="replace")
+            elif pasted.strip():
+                text = pasted
+        else:
+            st.caption(f"{KINDS[kind].capitalize()} · demo mode replays a saved compile of this document.")
+        with st.expander("The document"):
+            st.text(text)
+        if st.button("Compile rules", key="compile_rules", type="primary"):
+            try:
+                client = compile_client(choice) if mode == DEMO else AnthropicClient()
+                st.session_state["compiled"] = compile_rules(text, kind, client)
+                st.session_state["compile_n"] = st.session_state.get("compile_n", 0) + 1
+                st.session_state["compile_source"] = choice
+            except Exception as err:  # noqa: BLE001 - show it, let them retry
+                st.session_state.pop("compiled", None)
+                st.error(f"I couldn't compile that document ({type(err).__name__}): {err}")
+
+    compiled = st.session_state.get("compiled")
+    if compiled is not None:
+        n = st.session_state.get("compile_n", 0)
+        st.markdown(f"**Review the proposed rules** ({len(compiled.proposed)})")
+        decisions: dict[str, Decision] = {}
+        for p in compiled.proposed:
+            r = p.rule
+            with st.container(border=True):
+                keep = st.checkbox(f"Keep: {r.type.replace('_', ' ')}"
+                                   + (f" (§{r.section})" if r.section else ""),
+                                   value=True, key=f"keep_{n}_{r.id}")
+                left, right = st.columns([1, 3])
+                strength = left.selectbox("Strength", ["hard", "soft"], index=["hard", "soft"].index(r.strength),
+                                          key=f"strength_{n}_{r.id}")
+                raw_values = right.text_input("Names (comma separated)", value=", ".join(r.values),
+                                              key=f"values_{n}_{r.id}")
+                st.caption(f"“{r.quote}”")
+                for flag in p.flags:
+                    st.warning(flag)
+                if p.note:
+                    st.info(p.note)
+                values = tuple(v.strip() for v in raw_values.split(",") if v.strip())
+                decisions[r.id] = Decision(accept=keep, strength=strength, values=values)
+        if compiled.unsupported:
+            with st.expander(f"Not captured ({len(compiled.unsupported)}): rules I can't express yet"):
+                for u in compiled.unsupported:
+                    st.markdown(f"- “{u.quote}”  \n  _{u.reason}_")
+        if compiled.rejected:
+            with st.expander(f"Proposals I rejected ({len(compiled.rejected)})"):
+                for rej in compiled.rejected:
+                    st.markdown(f"- {rej.reason}")
+        if not compiled.proposed:
+            st.info("I didn't find any rules I can use in this document.")
+
+        applies_to = (advertiser["name"] if compiled.kind == BRAND
+                      else f"the agency of {advertiser['name']}")
+        st.caption(f"Saving applies these rules to {applies_to} for this session.")
+        name = st.text_input("Name this document", value=st.session_state.get("compile_source", ""), key="rules_name")
+        if st.button("Save reviewed rules", key="save_rules", type="primary", disabled=not compiled.proposed):
+            try:
+                rules = apply_review(compiled, decisions)
+                if compiled.kind == BRAND:
+                    adv_id = advertiser["advertiser_id"]
+                    saved = dict(st.session_state.get("reviewed_guidelines", {}))
+                    saved[adv_id] = to_guideline_set(rules, adv_id, name or "Uploaded guidelines", "reviewed",
+                                                     compiled.document_text)
+                    st.session_state["reviewed_guidelines"] = saved
+                    target = advertiser["name"]
+                else:
+                    agency_id = advertiser.get("agency_id")
+                    if not agency_id:
+                        raise ValueError("this advertiser has no agency, so agency rules have nowhere to apply")
+                    saved = dict(st.session_state.get("reviewed_agency", {}))
+                    saved[agency_id] = to_agency_rule_set(rules, agency_id, name or "Uploaded rules", "reviewed")
+                    st.session_state["reviewed_agency"] = saved
+                    target = f"agency {agency_id}"
+            except ValueError as err:
+                st.error(str(err))
+            else:
+                st.session_state["rules_version"] = st.session_state.get("rules_version", 0) + 1
+                st.session_state["rules_message"] = (
+                    f"Saved {len(rules)} reviewed rule(s) for {target}. They apply to plans in this session.")
+                st.session_state.pop("compiled", None)
+                st.session_state["phase"] = "input"
+                st.rerun()
+    st.button("← Back", key="back_from_rules", on_click=go, args=("input",))
+
+
 def scroll_to_top_on_screen_change() -> None:
     """Streamlit keeps the scroll position across reruns; a new screen should start at the top."""
     if st.session_state.get("_shown_phase") != phase:
@@ -770,6 +903,8 @@ with root.container():
         screen_input()
     elif phase == "thinking":
         screen_thinking()
+    elif phase == "rules":
+        screen_rules()
     else:
         current_run = st.session_state.get("run")
         if current_run is None:  # e.g. the page was reloaded mid-flow

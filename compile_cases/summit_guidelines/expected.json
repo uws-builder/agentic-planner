@@ -1,0 +1,31 @@
+{
+  "description": "The Summit Ridge brand guidelines: one hard exclusion, one soft ('where possible, avoid'), one hard provider list, and a permission that is not a restriction.",
+  "kind": "brand_guidelines",
+  "document": "fixtures/advertisers/adv_summit_ridge/guidelines.txt",
+  "rules": [
+    {
+      "type": "publisher_exclusion",
+      "strength": "hard",
+      "values": [
+        "Vortex Stream",
+        "Hollow Peak Media",
+        "Dispatch Now News Network"
+      ]
+    },
+    {
+      "type": "publisher_exclusion",
+      "strength": "soft",
+      "values": [
+        "Open Road Channels"
+      ]
+    },
+    {
+      "type": "audience_provider_allow",
+      "strength": "hard",
+      "values": [
+        "Meridian Audience Data"
+      ]
+    }
+  ],
+  "unsupported_contains": []
+}

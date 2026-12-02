@@ -13,7 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from planner.audiences import AudienceMapping, map_audience
-from planner.cases import Case
+from planner.cases import Case, CompileCase
+from planner.compile import Compiled, compile_rules
 from planner.commitments import active_in, floors_for, timeframe_dates
 from planner.context import (
     AGENCY_RULES_UNAVAILABLE,
@@ -375,6 +376,44 @@ def mapping_checks(case: Case, mapping: AudienceMapping) -> list[Check]:
         )
     )
     return checks
+
+
+def _rule_key(kind: str, values) -> tuple:
+    return (kind, tuple(sorted(norm_name(v) for v in values)))
+
+
+def compile_checks(case: CompileCase, compiled: Compiled) -> list[Check]:
+    """Score a compilation against the labeled rules. A rule is identified by its type and
+    values; hard vs soft is scored separately so a misread preference shows up on its own."""
+    expected = {_rule_key(r["type"], r["values"]): r["strength"] for r in case.rules}
+    ambiguous = {_rule_key(r["type"], r["values"]) for r in case.rules if r.get("ambiguous")}
+    got = {_rule_key(p.rule.type, p.rule.values): p for p in compiled.proposed}
+    missing = [k for k in expected if k not in got]
+    invented = [k for k in got if k not in expected]
+    # A genuinely ambiguous rule may be read either way, but only if the note flags it for the reviewer.
+    wrong = [k for k in expected if k in got and got[k].rule.strength != expected[k]
+             and not (k in ambiguous and got[k].note)]
+    unsupported_text = " ".join(norm_name(u.quote) for u in compiled.unsupported)
+    unreported = [s for s in case.unsupported_contains if norm_name(s) not in unsupported_text]
+    show = lambda keys: "; ".join(f"{k[0]} {list(k[1])}" for k in keys)  # noqa: E731
+    return [
+        Check("compile_rules", "every proposal is valid (verbatim quote, names in the document)",
+              not compiled.rejected, "; ".join(r.reason for r in compiled.rejected[:3])),
+        Check("compile_rules", "finds every expected rule", not missing, show(missing)),
+        Check("compile_rules", "invents no rule", not invented, show(invented)),
+        Check("compile_rules", "hard vs soft classified correctly", not wrong,
+              "; ".join(f"{k[0]} {list(k[1])} should be {expected[k]}" for k in wrong)),
+        Check("compile_rules", "statements it cannot express are surfaced, not lost", not unreported,
+              ", ".join(unreported)),
+    ]
+
+
+def run_compile_case(case: CompileCase, client: ModelClient) -> list[Check]:
+    try:
+        compiled = compile_rules(case.text, case.kind, client)
+    except Exception as err:  # noqa: BLE001 - report any failure as a result
+        return [Check("compile_rules", "the compile call completed", False, f"{type(err).__name__}: {err}")]
+    return compile_checks(case, compiled)
 
 
 def run_case(

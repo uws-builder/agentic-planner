@@ -1,0 +1,35 @@
+{
+  "description": "The Peak Media agency rules: a hard exclusion, a soft one, an approved-provider list, and two terms we can't express.",
+  "kind": "agency_rules",
+  "document": "fixtures/agencies/agy_peak_media/rules.txt",
+  "rules": [
+    {
+      "type": "publisher_exclusion",
+      "strength": "hard",
+      "values": [
+        "Arena Live"
+      ]
+    },
+    {
+      "type": "publisher_exclusion",
+      "strength": "soft",
+      "values": [
+        "Shoppable CTV Exchange"
+      ]
+    },
+    {
+      "type": "audience_provider_allow",
+      "strength": "hard",
+      "values": [
+        "Meridian Audience Data",
+        "Halcyon Data"
+      ],
+      "ambiguous": true,
+      "why": "'Any other provider needs written sign-off' leaves room for exceptions. Hard is the safer reading; soft is acceptable only if the note flags it for the reviewer."
+    }
+  ],
+  "unsupported_contains": [
+    "invoiced",
+    "completion rate"
+  ]
+}

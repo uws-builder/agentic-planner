@@ -1,0 +1,45 @@
+{
+  "rules": [
+    {
+      "type": "publisher_exclusion",
+      "strength": "hard",
+      "values": [
+        "Arena Live"
+      ],
+      "quote": "Peak Media does not buy Arena Live on any client account",
+      "section": "1",
+      "note": ""
+    },
+    {
+      "type": "publisher_exclusion",
+      "strength": "soft",
+      "values": [
+        "Shoppable CTV Exchange"
+      ],
+      "quote": "avoid Shoppable CTV Exchange unless the client asks for it by name",
+      "section": "2",
+      "note": ""
+    },
+    {
+      "type": "audience_provider_allow",
+      "strength": "hard",
+      "values": [
+        "Meridian Audience Data",
+        "Halcyon Data"
+      ],
+      "quote": "the approved audience data providers are Meridian Audience Data and Halcyon Data",
+      "section": "3",
+      "note": ""
+    }
+  ],
+  "unsupported": [
+    {
+      "quote": "All deals are invoiced through the agency trading desk.",
+      "reason": "Billing, not a buying rule."
+    },
+    {
+      "quote": "Video completion rate must be at least 90% on every line.",
+      "reason": "A delivery requirement."
+    }
+  ]
+}

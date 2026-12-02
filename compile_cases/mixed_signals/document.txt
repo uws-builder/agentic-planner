@@ -1,0 +1,14 @@
+Northwind Pet Supply: Media Buying Guidelines
+DRAFT fixture. Fictional.
+
+1. Where we advertise
+1.1 We never run on Alpha Net, Gamma Sports or Gamma Kids.
+1.2 Please try to stay away from Beta TV, although the brand team can approve it case by case.
+1.3 Delta Streaming is one of our retail partners and has been a good source of leads.
+
+2. Audience data
+2.1 Ideally we use Orion Audiences for third-party data, but other providers are fine.
+
+3. Content and creative
+3.1 Brand safety: nothing above a PG-13 rating, and no news content.
+3.2 All creative must be 15 or 30 seconds.

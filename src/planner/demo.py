@@ -102,6 +102,14 @@ def demo_response(case_name: str) -> dict[str, Any]:
     }
 
 
+def compile_client(case_name: str):
+    """A ScriptedClient that answers a compile case's one model call with its canned reply."""
+    from planner.model import ScriptedClient
+
+    path = CASES_DIR.parent / "compile_cases" / case_name / "canned.json"
+    return ScriptedClient([], by_output={"rule_compilation": json.loads(path.read_text())})
+
+
 def scripted_client(case_name: str):
     """A ScriptedClient that answers every model call a case makes: the extraction, the
     tier extraction (derived from the extraction's budget_tiers, if any) and the audience

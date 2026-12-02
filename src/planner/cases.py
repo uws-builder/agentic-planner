@@ -63,3 +63,38 @@ def load_case(case_dir: Path, pdf_extractor: PdfTextExtractor | None = None) -> 
 
 def discover_case_dirs(root: Path = CASES_DIR) -> list[Path]:
     return sorted(p.parent for p in root.glob("*/case.json"))
+
+
+# ---- compile cases: a prose rules document and the rules it should compile to ----------
+
+COMPILE_CASES_DIR = REPO_ROOT / "compile_cases"
+
+
+@dataclass(frozen=True)
+class CompileCase:
+    """compile_cases/<name>/expected.json: description, kind, document (a path relative to the
+    repo root), the rules it should compile to (type, strength, values) and substrings of the
+    statements it should report as unsupported."""
+
+    name: str
+    description: str
+    kind: str
+    text: str
+    rules: tuple[dict[str, Any], ...]
+    unsupported_contains: tuple[str, ...]
+
+
+def load_compile_case(case_dir: Path) -> CompileCase:
+    raw = json.loads((case_dir / "expected.json").read_text())
+    return CompileCase(
+        name=case_dir.name,
+        description=raw.get("description", ""),
+        kind=raw["kind"],
+        text=(REPO_ROOT / raw["document"]).read_text(),
+        rules=tuple(raw["rules"]),
+        unsupported_contains=tuple(raw.get("unsupported_contains", [])),
+    )
+
+
+def discover_compile_dirs(root: Path = COMPILE_CASES_DIR) -> list[Path]:
+    return sorted(p.parent for p in root.glob("*/expected.json"))

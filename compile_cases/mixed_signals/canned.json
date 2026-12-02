@@ -1,0 +1,46 @@
+{
+  "rules": [
+    {
+      "type": "publisher_exclusion",
+      "strength": "hard",
+      "values": [
+        "Alpha Net",
+        "Gamma Sports",
+        "Gamma Kids"
+      ],
+      "quote": "We never run on Alpha Net, Gamma Sports or Gamma Kids.",
+      "section": "1.1",
+      "note": ""
+    },
+    {
+      "type": "publisher_exclusion",
+      "strength": "soft",
+      "values": [
+        "Beta TV"
+      ],
+      "quote": "Please try to stay away from Beta TV, although the brand team can approve it case by case.",
+      "section": "1.2",
+      "note": "Wording allows case-by-case approval, so read as soft."
+    },
+    {
+      "type": "audience_provider_allow",
+      "strength": "soft",
+      "values": [
+        "Orion Audiences"
+      ],
+      "quote": "Ideally we use Orion Audiences for third-party data, but other providers are fine.",
+      "section": "2.1",
+      "note": ""
+    }
+  ],
+  "unsupported": [
+    {
+      "quote": "Brand safety: nothing above a PG-13 rating, and no news content.",
+      "reason": "Content rules are not supported yet."
+    },
+    {
+      "quote": "All creative must be 15 or 30 seconds.",
+      "reason": "A format requirement."
+    }
+  ]
+}

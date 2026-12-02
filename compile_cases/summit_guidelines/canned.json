@@ -1,0 +1,42 @@
+{
+  "rules": [
+    {
+      "type": "publisher_exclusion",
+      "strength": "hard",
+      "values": [
+        "Vortex Stream",
+        "Hollow Peak Media",
+        "Dispatch Now News Network"
+      ],
+      "quote": "will not run on Vortex Stream, Hollow Peak Media or Dispatch Now News Network",
+      "section": "1.1",
+      "note": ""
+    },
+    {
+      "type": "publisher_exclusion",
+      "strength": "soft",
+      "values": [
+        "Open Road Channels"
+      ],
+      "quote": "Where possible, avoid Open Road Channels.",
+      "section": "1.2",
+      "note": "Exceptions may be approved by the brand team."
+    },
+    {
+      "type": "audience_provider_allow",
+      "strength": "hard",
+      "values": [
+        "Meridian Audience Data"
+      ],
+      "quote": "Third-party audience data must come from Meridian Audience Data only.",
+      "section": "2.1",
+      "note": ""
+    }
+  ],
+  "unsupported": [
+    {
+      "quote": "First-party customer lists and publisher contextual targeting are permitted.",
+      "reason": "A permission, not a restriction."
+    }
+  ]
+}

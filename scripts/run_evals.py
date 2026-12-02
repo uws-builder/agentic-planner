@@ -13,10 +13,10 @@ from __future__ import annotations
 
 import sys
 
-from planner.cases import discover_case_dirs, load_case
-from planner.checks import failures, format_grid, run_case
+from planner.cases import discover_case_dirs, discover_compile_dirs, load_case, load_compile_case
+from planner.checks import failures, format_grid, run_case, run_compile_case
 from planner.config import load_env
-from planner.demo import has_canned, scripted_client
+from planner.demo import compile_client, has_canned, scripted_client
 from planner.model import AnthropicClient, ModelCallError
 
 
@@ -25,6 +25,8 @@ def main(argv: list[str]) -> int:
     names = [a for a in argv if not a.startswith("--")]
 
     client_for = None
+    live_client = None
+    client_for_compile = lambda c: compile_client(c.name)  # noqa: E731
     if live:
         load_env()
         try:
@@ -34,6 +36,7 @@ def main(argv: list[str]) -> int:
             return 2
         print(f"model: {client.model}\n")
         client_for = lambda case: client  # noqa: E731
+        live_client = client
     else:
         def client_for(case):
             return scripted_client(case.name)
@@ -48,6 +51,13 @@ def main(argv: list[str]) -> int:
             continue
         case = load_case(case_dir)
         results[case.name] = run_case(case, client_for(case))
+
+    for case_dir in discover_compile_dirs():
+        if names and case_dir.name not in names and f"compile:{case_dir.name}" not in names:
+            continue
+        compile_case = load_compile_case(case_dir)
+        client = client_for_compile(compile_case) if not live else live_client
+        results[f"compile:{compile_case.name}"] = run_compile_case(compile_case, client)
 
     if not results:
         print("no cases to run")

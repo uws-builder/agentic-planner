@@ -29,6 +29,7 @@ TASKS: tuple[Task, ...] = (
     Task("read_rfp", "Read the uploaded brief or RFP", GATHER),
     Task("load_guidelines", "Load advertiser and brand guidelines", GATHER),
     Task("load_agency_rules", "Load agency rules", GATHER),
+    Task("compile_rules", "Compile guideline and agency-rule prose into rules (at upload)", GATHER),
     Task("load_commitments", "Load existing commitments", GATHER),
     Task("extract_candidates", "Extract candidate values from chat and RFP", INTERPRET),
     Task("reconcile_candidates", "Reconcile candidates across sources", INTERPRET),

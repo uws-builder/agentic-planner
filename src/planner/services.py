@@ -62,6 +62,24 @@ class PublisherCatalog(Protocol):
         ...
 
 
+class OverridingGuidelines:
+    """Rules a person reviewed this session win over what is on file for that advertiser."""
+
+    def __init__(self, base: GuidelineStore, overrides: dict[str, GuidelineSet]):
+        self.base, self.overrides = base, overrides
+
+    def get(self, advertiser_id: str) -> GuidelineSet | None:
+        return self.overrides.get(advertiser_id) or self.base.get(advertiser_id)
+
+
+class OverridingAgencyRules:
+    def __init__(self, base: AgencyRulesStore, overrides: dict[str, AgencyRuleSet]):
+        self.base, self.overrides = base, overrides
+
+    def get(self, agency_id: str) -> AgencyRuleSet | None:
+        return self.overrides.get(agency_id) or self.base.get(agency_id)
+
+
 class FakeCommitments:
     def __init__(self, root: Path = FIXTURES, fail: bool = False):
         self.root, self.fail = root, fail
