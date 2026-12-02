@@ -14,11 +14,12 @@ required audience-data provider, committed spend on existing deals. The design r
 
 > The model sees everything relevant, but nothing correctness-critical depends on it.
 
-- **The model** reads the chat message, the RFP (PDF), the advertiser record, commitments and
-  brand guidelines, and writes a structured summary of what the planner wants.
-- **Plain code** reconciles that summary, composes the rules, and validates the final plan.
-  Hard rules are enforced at the tool boundary and by a final validator, never by asking the
-  model to comply.
+- **The model** reads the chat message, the RFP (PDF) and the advertiser record, and writes a
+  structured summary of what the planner wants. It also proposes audience segments from the
+  catalog, and finds any alternative budgets the planner offered.
+- **Plain code** reconciles that summary, composes the rules, allocates the budget and
+  validates the final plan. Hard rules are enforced at the tool boundary and by a final
+  validator, never by asking the model to comply.
 - **Unknown is a warning, not a block.** Missing guidelines or a failed lookup warns the
   planner. Only a plan that breaks a *known* hard rule is blocked.
 
@@ -39,32 +40,61 @@ The Verify screen shows conflicts and gaps to the planner instead of silently pi
 
 ### Rule composition
 
-Rules from different sources combine by restriction, never by loosening:
+Brand guidelines and agency rules share one format and combine by restriction, never by
+loosening:
 
 - publisher exclusions **union**; audience-provider allow-lists **intersect** (empty means blocked)
-- guideline rules are hard or soft: hard can never be overridden, soft can, with a warning
-- existing commitments are budget **floors**; a commitment on a hard-excluded publisher is a blocker
+- rules are hard or soft: hard can never be overridden, soft can, with a warning
+- existing commitments are budget **floors**: each committed publisher gets at least its
+  remaining amount, and the plan is not limited to publishers with existing deals
+- a commitment on a hard-excluded publisher, or floors that exceed the budget, are blockers
+
+### Audience mapping
+
+The audience catalog is loaded as context. The model is only shown segments from allowed
+providers, and every segment id it returns is checked against the catalog afterward: anything
+invented or from a disallowed provider is rejected. The planner confirms the mapping on the
+Verify screen.
 
 ## What works today
 
-- Three-screen Streamlit UI: **Input** (chat + RFP) → **Verify** (summary, conflicts, brand
-  rules) → **Plan** (budget per publisher, reach, frequency, totals).
-- Context assembly from a chat message, a PDF, and fake advertiser services that serve
-  commitments and compiled guidelines from fixtures, with fault injection for failure cases.
-- Structured extraction using the Anthropic Messages API with JSON-schema structured outputs.
-- Reconciliation, quote checking, and scoring against expected values.
-- Rule composition and a plan validator.
-- A dummy deterministic plan generator that honors the composed constraints.
-- Commit safeguards (see below).
+- Three-screen Streamlit UI: **Input** (chat + RFP) → **Verify** (summary, conflicts, audience
+  segments, budget options, rules) → **Plan** (budget per publisher, buying model, reach,
+  frequency, totals; one plan per budget option when several are offered).
+- Context assembly from a chat message, a PDF, and fake services that serve commitments,
+  brand guidelines, agency rules and an audience catalog, with fault injection for failures.
+- Structured extraction using the Anthropic Messages API, with a separate small call for
+  budget tiers.
+- Reconciliation, quote checking, audience mapping with id validation.
+- Rule composition and a plan validator, including commitment floors.
+- A dummy deterministic plan generator that honors the composed constraints; every line is
+  labeled Guaranteed.
+- A task-by-case eval grid (below) and commit safeguards.
 
 ## What is not built yet
 
-- Real planning: the plan is deterministic dummy data. There is no optimizer or catalog yet.
-- Mapping restricted publisher names to catalog entries, with user confirmation.
-- Commitment floors flowing into the allocation, and the buying-model column in the output.
-- Compiling brand-guideline prose into rules at upload time (fixtures stand in for this).
-- The extraction step does not yet read commitments or guidelines directly.
-- A larger eval set: harness fault injection, tool use, and judged reasoning quality.
+- Real planning: the plan is deterministic dummy data. There is no optimizer or real inventory.
+- Choosing inventory (which publishers and placements) beyond the dummy catalog.
+- Mapping restricted publisher names from the request to catalog entries, with confirmation.
+- Compiling brand-guideline and agency-rule prose into rules at upload (fixtures stand in).
+- Judge-graded evals for subjective quality such as audience relevance.
+
+## Evals
+
+The system is broken into 14 tasks (read the RFP, load guidelines, extract candidates, resolve
+the goal, map the audience, compose constraints, confirm the summary, and so on). Every check
+is tagged to one task, so the eval grid is a task-by-case table:
+
+```bash
+.venv/bin/python scripts/run_evals.py          # free: canned model replies, no API
+.venv/bin/python scripts/run_evals.py --live   # the real model (uses your API key)
+```
+
+The free run proves the code around the model (reconciliation, rules, floors, summary). Only
+`--live` measures the model. Cases live in `cases/`, one folder each: inputs, expected values,
+and canned replies for the free run. Tests include planted faults (an invented segment id, a
+plan below a commitment floor, a model that silently picks one of two goals) to prove the
+checks can actually fail.
 
 ## Run it
 
@@ -79,21 +109,18 @@ python3 -m venv .venv
 .venv/bin/streamlit run app.py
 ```
 
-The UI starts in **demo mode**, which uses scripted model output and costs nothing. To use the
-real model, copy `.env.example` to `.env`, put your Anthropic API key in it, and switch to real
-mode in the UI. `.env` is gitignored. The server binds to localhost only, because real mode
-spends your key.
+The UI starts in **demo mode**, which replays a saved model reply and costs nothing; it lists
+every case that has one. To use the real model, copy `.env.example` to `.env`, put your
+Anthropic API key in it, and switch to real mode in the UI. `.env` is gitignored. The server
+binds to localhost only, because real mode spends your key.
+
+If the page shows an import error after you change code, restart the server: Streamlit keeps
+old copies of modules it has already loaded.
 
 Run the tests (no API key needed):
 
 ```bash
 .venv/bin/pytest
-```
-
-Run the extraction eval against the real model (uses your key):
-
-```bash
-.venv/bin/python scripts/run_live_eval.py
 ```
 
 ## Layout
@@ -102,17 +129,21 @@ Run the extraction eval against the real model (uses your key):
 app.py                    launcher so Streamlit reloads edits under src/
 src/planner/
   ingest/pdf.py           PDF to text (swappable extractor)
-  context.py              bundles chat, PDF, advertiser, commitments, guidelines
+  context.py              bundles chat, PDF, advertiser, commitments, guidelines, agency rules
   schema.py, summarize.py extraction schema, extraction call, reconcile, render
+  tiers.py                budget tiers: their own small model call
+  audiences.py            audience mapping with the boundary filter and id validation
   model.py                model client interface, scripted client, Anthropic client
   rules.py                rule composition and plan validator
-  commitments.py, guidelines.py, services.py
-                          fake services with fault injection
-  plan.py                 dummy plan generator
+  commitments.py, guidelines.py, agency.py, services.py
+                          rule and data models; fake services with fault injection
+  plan.py                 dummy plan generator with commitment floors
+  tasks.py, checks.py     the task registry and the checks tagged to it
   evals.py, cases.py      scoring and case loading
   ui/streamlit_app.py     the three screens
-cases/                    eval cases: inputs plus expected values
-fixtures/                 made-up advertisers, commitments and guidelines
+scripts/run_evals.py      the eval grid
+cases/                    eval cases: inputs, expected values, canned replies
+fixtures/                 made-up advertisers, commitments, guidelines, agency rules, catalog
 tests/                    unit, UI (Streamlit AppTest) and safeguard tests
 githooks/                 pre-commit and pre-push checks
 ```
@@ -122,8 +153,12 @@ githooks/                 pre-commit and pre-push checks
 - **Raw Messages API, not an agent SDK.** The loop is small and explicit so each step can be
   tested on its own. Backends are swappable behind small interfaces (PDF extractor, model
   client, services).
-- **Structured outputs, not forced tool calls.** The extraction schema is enforced through the
-  API's JSON-schema output format.
+- **Structured outputs, not forced tool calls.** Replies are enforced through the API's
+  JSON-schema output format.
+- **One schema per call, kept small.** The API rejects a structured-output schema that is too
+  large. The main extraction schema is already at that limit, which a live run found when a
+  tenth field was added; tiers therefore have their own call. Always run `--live` after a
+  schema change, because scripted tests cannot catch this.
 - **Fakes first, evals from day one.** Deterministic fake services stand in for real systems,
   so tests never depend on an LLM to simulate data, and real backends can be swapped in one at
   a time.
