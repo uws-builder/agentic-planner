@@ -1,0 +1,264 @@
+"""Checks tagged by task: the doc's Planning table, made executable.
+
+Each Check belongs to one task id from planner.tasks. `checks_for` is pure: given a
+case and an extraction it runs the deterministic checks and returns them, with no model
+call. `run_case` wraps it with the extraction call. A task with no checks yet is "not
+covered" in the grid, which is how the grid shows what is left to build or to test.
+
+Checks here are code-graded (exact match, invariants). Judge-graded checks come later.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from planner.cases import Case
+from planner.commitments import active_in, timeframe_dates
+from planner.context import (
+    COMMITMENTS_UNAVAILABLE,
+    GUIDELINES_UNAVAILABLE,
+    NO_ADVERTISER_ID,
+    NO_GUIDELINES,
+)
+from planner.evals import expected_needs_input, score
+from planner.model import ModelClient
+from planner.names import norm_name
+from planner.plan import PlanError, build_dummy_plan
+from planner.rules import compose_constraints, validate_plan
+from planner.schema import Extraction
+from planner.summarize import (
+    LABELS,
+    NEEDS_INPUT,
+    check_quotes,
+    extract_intent,
+    format_value,
+    needs_input,
+    reconcile,
+    render_summary,
+)
+from planner.tasks import TASK_IDS, TASKS
+
+# Fields whose exact-match score belongs to a resolve task.
+RESOLVE_FIELDS = {
+    "goal_metric": "resolve_goal",
+    "budget_usd": "resolve_budget",
+    "timeframe": "resolve_flight_dates",
+    "target_audience": "resolve_audience",
+}
+# Remaining extracted fields, scored under extract_candidates.
+OTHER_FIELDS = (
+    "advertiser",
+    "restricted_publishers",
+    "audience_provider_restriction",
+    "existing_commitments",
+    "buying_preferences",
+)
+STAND_IN_BUDGET = 1_000_000  # used only to build a plan when the budget is unresolved
+
+
+@dataclass(frozen=True)
+class Check:
+    task: str
+    name: str
+    passed: bool
+    detail: str = ""
+
+
+def _has_warning(case: Case, *messages: str) -> bool:
+    return any(w in messages for w in case.bundle.warnings)
+
+
+def gather_checks(case: Case) -> list[Check]:
+    bundle = case.bundle
+    checks = []
+    if bundle.pdf is not None:
+        checks.append(Check("read_rfp", "text was extracted from the PDF", bool(bundle.pdf.text.strip())))
+    checks.append(
+        Check(
+            "load_guidelines",
+            "guidelines loaded, or a warning says why not",
+            bundle.guidelines is not None
+            or _has_warning(case, NO_ADVERTISER_ID, NO_GUIDELINES, GUIDELINES_UNAVAILABLE),
+        )
+    )
+    checks.append(
+        Check(
+            "load_commitments",
+            "commitments loaded, or a warning says why not",
+            bundle.commitments is not None
+            or _has_warning(case, NO_ADVERTISER_ID, COMMITMENTS_UNAVAILABLE),
+        )
+    )
+    return checks
+
+
+def checks_for(case: Case, extraction: Extraction) -> list[Check]:
+    """All deterministic checks for a case, given what the model extracted."""
+    reconciled = reconcile(extraction)
+    scores = score(reconciled, case.expected)
+    checks = gather_checks(case)
+
+    # ---- interpret ----
+    problems = check_quotes(extraction, case.bundle)
+    checks.append(
+        Check(
+            "extract_candidates",
+            "every quote appears verbatim in its source",
+            not problems,
+            "; ".join(f"{p.field}: {p.reason}" for p in problems[:3]),
+        )
+    )
+    for field in OTHER_FIELDS:
+        checks.append(Check("extract_candidates", f"{field} matches expected", scores[field]))
+
+    actual, wanted = needs_input(reconciled), expected_needs_input(case.expected)
+    checks.append(
+        Check(
+            "reconcile_candidates",
+            "fields needing the user match expected",
+            scores["needs_input"],
+            "" if scores["needs_input"] else f"got {actual}, expected {wanted}",
+        )
+    )
+
+    # ---- resolve ----
+    for field, task in RESOLVE_FIELDS.items():
+        checks.append(Check(task, f"{field} matches expected", scores[field]))
+    checks += _constraint_checks(case, reconciled)
+
+    # ---- confirm ----
+    checks += _summary_checks(reconciled)
+    return checks
+
+
+def _constraint_checks(case: Case, reconciled) -> list[Check]:
+    restricted = reconciled["restricted_publishers"].value or []
+    start, end = timeframe_dates(reconciled["timeframe"].value)
+    constraints = compose_constraints(
+        guidelines=case.bundle.guidelines,
+        user_exclusions=restricted,
+        commitments=active_in(case.bundle.commitments or [], start, end),
+    )
+    enforced = constraints.enforced_names()
+    checks = [
+        Check(
+            "compose_constraints",
+            "every publisher the user excluded is enforced",
+            all(norm_name(p) in enforced for p in restricted),
+        ),
+        Check(
+            "compose_constraints",
+            "every hard guideline exclusion is enforced",
+            all(norm_name(e.publisher) in enforced for e in constraints.hard_exclusions()),
+        ),
+    ]
+    budget = reconciled["budget_usd"].value
+    if not isinstance(budget, (int, float)) or isinstance(budget, bool):
+        budget = STAND_IN_BUDGET
+    try:
+        plan = build_dummy_plan({"budget_usd": budget}, constraints=constraints)
+        violations = validate_plan(plan, constraints)
+        checks.append(
+            Check(
+                "compose_constraints",
+                "a plan built under the constraints passes the validator",
+                not violations,
+                "; ".join(v.reason for v in violations[:3]),
+            )
+        )
+    except PlanError as err:
+        checks.append(
+            Check("compose_constraints", "a plan built under the constraints passes the validator", False, str(err))
+        )
+    return checks
+
+
+def _summary_checks(reconciled) -> list[Check]:
+    summary = render_summary(reconciled)
+    lines = {line.split(":", 1)[0]: line for line in summary.splitlines()}
+    flagged = [f for f, r in reconciled.items() if r.status in NEEDS_INPUT]
+    flag_lines = [lines.get(f"- {LABELS[f]}", "") for f in flagged]
+    settled_missing = [
+        f
+        for f, r in reconciled.items()
+        if r.status == "settled" and r.value and format_value(f, r.value) not in summary
+    ]
+    return [
+        Check(
+            "confirm_summary",
+            "every field needing the user is flagged in the summary",
+            all("NEEDS YOUR INPUT" in line for line in flag_lines),
+        ),
+        Check(
+            "confirm_summary",
+            "a conflicted field never shows a single settled value",
+            all("(from " not in line for line in flag_lines),
+        ),
+        Check(
+            "confirm_summary",
+            "every settled value is shown",
+            not settled_missing,
+            ", ".join(settled_missing),
+        ),
+    ]
+
+
+def run_case(case: Case, client: ModelClient) -> list[Check]:
+    """Extract with `client`, then run every check. A model failure is a failed check
+    on the extract task rather than a crash, so one bad case does not stop the run."""
+    try:
+        extraction = extract_intent(case.bundle, client)
+    except Exception as err:  # noqa: BLE001 - report any failure as a result
+        return gather_checks(case) + [
+            Check("extract_candidates", "the model call completed", False, f"{type(err).__name__}: {err}")
+        ]
+    return checks_for(case, extraction)
+
+
+# ---- the grid --------------------------------------------------------------
+
+
+def task_result(checks: list[Check], task_id: str) -> tuple[int, int] | None:
+    """(passed, total) for a task, or None when it has no checks."""
+    mine = [c for c in checks if c.task == task_id]
+    if not mine:
+        return None
+    return sum(c.passed for c in mine), len(mine)
+
+
+def uncovered_tasks(results: dict[str, list[Check]]) -> list[str]:
+    return [t for t in TASK_IDS if all(task_result(c, t) is None for c in results.values())]
+
+
+def format_grid(results: dict[str, list[Check]]) -> str:
+    """Tasks down the side, cases across the top; each cell is pass, FAIL or '-'."""
+    cases = list(results)
+
+    def cell(case: str, task_id: str) -> str:
+        r = task_result(results[case], task_id)
+        if r is None:
+            return "-"
+        return f"pass {r[0]}/{r[1]}" if r[0] == r[1] else f"FAIL {r[0]}/{r[1]}"
+
+    rows = [["Task", "Phase", *cases]]
+    rows += [[t.name, t.phase, *(cell(c, t.id) for c in cases)] for t in TASKS]
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    lines = ["  ".join(v.ljust(w) for v, w in zip(r, widths)).rstrip() for r in rows]
+    lines.insert(1, "  ".join("-" * w for w in widths))
+    names = {t.id: t.name for t in TASKS}
+    gaps = uncovered_tasks(results)
+    lines.append("")
+    lines.append(f"Covered: {len(TASKS) - len(gaps)} of {len(TASKS)} tasks.")
+    if gaps:
+        lines.append("Not covered yet: " + ", ".join(names[g] for g in gaps))
+    return "\n".join(lines)
+
+
+def failures(results: dict[str, list[Check]]) -> list[str]:
+    names = {t.id: t.name for t in TASKS}
+    return [
+        f"{case}: {names[c.task]}: {c.name}" + (f" ({c.detail})" if c.detail else "")
+        for case, checks in results.items()
+        for c in checks
+        if not c.passed
+    ]
