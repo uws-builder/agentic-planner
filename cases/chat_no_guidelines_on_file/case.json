@@ -3,6 +3,7 @@
   "chat": "Plan for Northwind Pet Supply, $250,000, September 1 to October 31, 2027. Goal is store visits. Target dog owners aged 25-54.",
   "advertiser": {
     "advertiser_id": "adv_no_guidelines",
+    "agency_id": "agy_harbor_digital",
     "name": "Northwind Pet Supply",
     "category": "Pet retail",
     "website": "northwindpets.example"
@@ -45,6 +46,7 @@
         "hal_adults_45_54",
         "brt_adults_45_54"
       ]
-    ]
+    ],
+    "agency_rules_loaded": false
   }
 }

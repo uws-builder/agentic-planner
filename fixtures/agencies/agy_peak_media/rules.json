@@ -1,0 +1,31 @@
+{
+  "draft": true,
+  "agency_id": "agy_peak_media",
+  "document": {"name": "Peak Media Agency Buying Rules", "version": "2026.10"},
+  "rules": [
+    {
+      "id": "ar_1",
+      "type": "publisher_exclusion",
+      "strength": "hard",
+      "values": ["Arena Live"],
+      "quote": "Peak Media does not buy Arena Live on any client account",
+      "section": "1"
+    },
+    {
+      "id": "ar_2",
+      "type": "publisher_exclusion",
+      "strength": "soft",
+      "values": ["Shoppable CTV Exchange"],
+      "quote": "avoid Shoppable CTV Exchange unless the client asks for it",
+      "section": "2"
+    },
+    {
+      "id": "ar_3",
+      "type": "audience_provider_allow",
+      "strength": "hard",
+      "values": ["Meridian Audience Data", "Halcyon Data"],
+      "quote": "approved audience data providers are Meridian Audience Data and Halcyon Data",
+      "section": "3"
+    }
+  ]
+}

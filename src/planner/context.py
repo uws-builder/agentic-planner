@@ -20,10 +20,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from planner.agency import AgencyRuleSet
 from planner.commitments import Commitment
 from planner.guidelines import GuidelineSet
 from planner.ingest.pdf import ExtractedDocument, PdfTextExtractor, pdf_to_text
-from planner.services import CommitmentsService, GuidelineStore, ServiceUnavailable
+from planner.services import AgencyRulesStore, CommitmentsService, GuidelineStore, ServiceUnavailable
 
 NO_ADVERTISER_ID = (
     "I couldn't tell which advertiser this is, so I haven't looked up commitments or brand guidelines."
@@ -34,6 +35,10 @@ NO_GUIDELINES = (
 )
 GUIDELINES_UNAVAILABLE = (
     "I couldn't load this advertiser's brand guidelines, so I haven't checked brand rules. "
+    "Please make sure nothing in the plan breaks them."
+)
+AGENCY_RULES_UNAVAILABLE = (
+    "I couldn't load your agency's buying rules, so I haven't checked them. "
     "Please make sure nothing in the plan breaks them."
 )
 COMMITMENTS_UNAVAILABLE = (
@@ -48,6 +53,7 @@ class ContextBundle:
     advertiser: dict[str, Any] | None = None
     commitments: tuple[Commitment, ...] | None = None  # None = not looked up / unavailable
     guidelines: GuidelineSet | None = None  # None = none on file / unavailable
+    agency_rules: AgencyRuleSet | None = None  # None = no agency, none on file, or unavailable
     warnings: tuple[str, ...] = ()
 
     def to_prompt_text(self) -> str:
@@ -74,6 +80,7 @@ def build_context(
     pdf_extractor: PdfTextExtractor | None = None,
     commitments_service: CommitmentsService | None = None,
     guideline_store: GuidelineStore | None = None,
+    agency_store: AgencyRulesStore | None = None,
 ) -> ContextBundle:
     """Gather the available sources into one bundle (tasks 1.1.1 to 1.1.6)."""
     if not chat_text.strip():
@@ -101,11 +108,22 @@ def build_context(
             except ServiceUnavailable:
                 warnings.append(GUIDELINES_UNAVAILABLE)
 
+    # Agency rules are keyed by the agency on the advertiser record. An advertiser without
+    # an agency (a direct buyer) simply has none; that is not a warning.
+    agency_rules: AgencyRuleSet | None = None
+    agency_id = (advertiser or {}).get("agency_id")
+    if agency_store is not None and agency_id:
+        try:
+            agency_rules = agency_store.get(agency_id)
+        except ServiceUnavailable:
+            warnings.append(AGENCY_RULES_UNAVAILABLE)
+
     return ContextBundle(
         chat_text=chat_text,
         pdf=pdf,
         advertiser=advertiser,
         commitments=commitments,
         guidelines=guidelines,
+        agency_rules=agency_rules,
         warnings=tuple(warnings),
     )

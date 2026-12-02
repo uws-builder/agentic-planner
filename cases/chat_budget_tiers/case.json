@@ -1,0 +1,48 @@
+{
+  "description": "No RFP. The chat offers three budget options and no single budget. The tiers must be reported as tiers (budget stays missing) and each gets its own plan.",
+  "chat": "Plan for Summit Ridge Outdoors, June 1 to August 15, 2027. Goal is online purchases. Show me three options: $400,000, $600,000 and $800,000. Target adults 25-44 who camp and hike. Don't run on Hollow Peak Media.",
+  "advertiser": {
+    "advertiser_id": "adv_summit_ridge",
+    "agency_id": "agy_peak_media",
+    "name": "Summit Ridge Outdoors",
+    "category": "Outdoor retail",
+    "website": "summitridgeoutdoors.example"
+  },
+  "expected": {
+    "draft": true,
+    "advertiser": "Summit Ridge Outdoors",
+    "budget_usd": null,
+    "timeframe": {
+      "start": "2027-06-01",
+      "end": "2027-08-15"
+    },
+    "goal_metric": "online purchases",
+    "target_audience": [
+      "Adults 25-44 who camp and hike"
+    ],
+    "restricted_publishers": [
+      "Hollow Peak Media"
+    ],
+    "audience_provider_restriction": null,
+    "existing_commitments": [],
+    "buying_preferences": [],
+    "conflicts": [],
+    "budget_tiers": [
+      400000,
+      600000,
+      800000
+    ],
+    "audience_segments": [
+      [
+        "mer_adults_25_34"
+      ],
+      [
+        "mer_adults_35_44"
+      ],
+      [
+        "mer_hikers_campers"
+      ]
+    ],
+    "agency_rules_loaded": true
+  }
+}

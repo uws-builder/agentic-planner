@@ -16,6 +16,7 @@ from planner.audiences import AudienceMapping, map_audience
 from planner.cases import Case
 from planner.commitments import active_in, timeframe_dates
 from planner.context import (
+    AGENCY_RULES_UNAVAILABLE,
     COMMITMENTS_UNAVAILABLE,
     GUIDELINES_UNAVAILABLE,
     NO_ADVERTISER_ID,
@@ -84,6 +85,18 @@ def gather_checks(case: Case) -> list[Check]:
             or _has_warning(case, NO_ADVERTISER_ID, NO_GUIDELINES, GUIDELINES_UNAVAILABLE),
         )
     )
+    wanted = case.expected.get("agency_rules_loaded")
+    if wanted is not None:
+        loaded = bundle.agency_rules is not None
+        right_agency = not loaded or bundle.agency_rules.agency_id == (bundle.advertiser or {}).get("agency_id")
+        checks.append(
+            Check(
+                "load_agency_rules",
+                "rules load for the right agency, or a warning says why not",
+                right_agency and (loaded == wanted or (not loaded and _has_warning(case, AGENCY_RULES_UNAVAILABLE))),
+                f"loaded={loaded}, expected={wanted}",
+            )
+        )
     checks.append(
         Check(
             "load_commitments",
@@ -131,6 +144,7 @@ def checks_for(
     for field, task in RESOLVE_FIELDS.items():
         checks.append(Check(task, f"{field} matches expected", scores[field]))
     checks += _constraint_checks(case, reconciled)
+    checks += _tier_checks(case, reconciled)
     if mapping is not None:
         checks += mapping_checks(case, mapping)
 
@@ -143,9 +157,43 @@ def constraints_for_case(case: Case, reconciled: Reconciled) -> Constraints:
     start, end = timeframe_dates(reconciled["timeframe"].value)
     return compose_constraints(
         guidelines=case.bundle.guidelines,
+        agency_rules=case.bundle.agency_rules,
         user_exclusions=reconciled["restricted_publishers"].value or [],
         commitments=active_in(case.bundle.commitments or [], start, end),
     )
+
+
+def _tier_checks(case: Case, reconciled: Reconciled) -> list[Check]:
+    tiers = reconciled["budget_tiers"].value or []
+    expected = sorted(float(a) for a in case.expected.get("budget_tiers", []))
+    actual = sorted(float(t["budget_usd"]) for t in tiers)
+    checks = [
+        Check(
+            "identify_tiers",
+            "tier amounts match expected (none invented, none missed)",
+            actual == expected,
+            "" if actual == expected else f"got {actual}, expected {expected}",
+        )
+    ]
+    if tiers:
+        constraints = constraints_for_case(case, reconciled)
+        bad = []
+        for tier in tiers:
+            try:
+                plan = build_dummy_plan({"budget_usd": tier["budget_usd"]}, constraints=constraints)
+                if plan.total_budget != round(tier["budget_usd"]) or validate_plan(plan, constraints):
+                    bad.append(tier["label"])
+            except PlanError:
+                bad.append(tier["label"])
+        checks.append(
+            Check(
+                "identify_tiers",
+                "each scenario plan totals its own budget and passes the validator",
+                not bad,
+                ", ".join(bad),
+            )
+        )
+    return checks
 
 
 def _constraint_checks(case: Case, reconciled: Reconciled) -> list[Check]:
@@ -160,7 +208,7 @@ def _constraint_checks(case: Case, reconciled: Reconciled) -> list[Check]:
         ),
         Check(
             "compose_constraints",
-            "every hard guideline exclusion is enforced",
+            "every hard guideline and agency exclusion is enforced",
             all(norm_name(e.publisher) in enforced for e in constraints.hard_exclusions()),
         ),
     ]

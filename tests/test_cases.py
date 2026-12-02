@@ -69,6 +69,8 @@ def test_expected_values_are_grounded_in_sources(case: Case):
     budget = case.expected["budget_usd"]
     if budget is not None:
         assert money(budget) in haystack
+    for tier in case.expected.get("budget_tiers", []):
+        assert money(tier) in haystack
 
 
 def test_conflict_values_appear_in_their_sources(case: Case):

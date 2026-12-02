@@ -15,12 +15,14 @@ import json
 from pathlib import Path
 from typing import Protocol
 
+from planner.agency import AgencyRuleSet
 from planner.audiences import Segment
 from planner.commitments import Commitment
 from planner.guidelines import GuidelineSet
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "fixtures" / "advertisers"
+AGENCIES = REPO_ROOT / "fixtures" / "agencies"
 CATALOG_FILE = REPO_ROOT / "fixtures" / "catalog" / "audiences.json"
 
 
@@ -37,6 +39,12 @@ class CommitmentsService(Protocol):
 class GuidelineStore(Protocol):
     def get(self, advertiser_id: str) -> GuidelineSet | None:
         """The advertiser's compiled guidelines, or None if none are on file."""
+        ...
+
+
+class AgencyRulesStore(Protocol):
+    def get(self, agency_id: str) -> AgencyRuleSet | None:
+        """The agency's compiled rules, or None if none are on file."""
         ...
 
 
@@ -91,3 +99,19 @@ class FakeAudienceCatalog:
             return [Segment.from_dict(r) for r in json.loads(self.path.read_text())["segments"]]
         except (OSError, ValueError, KeyError) as err:
             raise ServiceUnavailable(f"audience catalog could not be loaded: {err}") from err
+
+
+class FakeAgencyRules:
+    def __init__(self, root: Path = AGENCIES, fail: bool = False):
+        self.root, self.fail = root, fail
+
+    def get(self, agency_id: str) -> AgencyRuleSet | None:
+        if self.fail:
+            raise ServiceUnavailable("agency rules store is down")
+        path = self.root / agency_id / "rules.json"
+        if not path.is_file():
+            return None
+        try:
+            return AgencyRuleSet.from_dict(json.loads(path.read_text()))
+        except (ValueError, KeyError) as err:
+            raise ServiceUnavailable(f"agency rules for {agency_id} could not be loaded: {err}") from err

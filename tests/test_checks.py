@@ -73,13 +73,13 @@ def test_a_perfect_reply_passes_every_check(case):
     assert checks and all(c.passed for c in checks), [c for c in checks if not c.passed]
 
 
-def test_uncovered_tasks_are_the_ones_not_built_yet():
+def test_every_task_has_checks_in_a_full_run():
     results = {}
     for name in CANNED:
         case = load_case(CASES_DIR / name)
         replies = [copy.deepcopy(demo_response(name)), copy.deepcopy(canned_mapping(name))]
         results[name] = run_case(case, ScriptedClient(replies))
-    assert set(uncovered_tasks(results)) == {"load_agency_rules", "identify_tiers"}
+    assert uncovered_tasks(results) == []
 
 
 # ---- negative controls: one planted fault, the right task fails --------------
@@ -131,7 +131,7 @@ def test_the_grid_lists_every_task_and_marks_gaps():
     grid = format_grid({case.name: results_for(case, demo_response(case.name))})
     for task in TASKS:
         assert task.name in grid
-    assert "Covered: 11 of 14 tasks." in grid
+    assert "Covered: 13 of 14 tasks." in grid  # no mapping step in this partial run
     assert "Not covered yet:" in grid
 
 
@@ -152,7 +152,7 @@ def test_the_runner_script_exits_zero_on_the_free_run():
         capture_output=True, text=True, cwd=ROOT,
     )
     assert out.returncode == 0, out.stdout + out.stderr
-    assert "Covered: 12 of 14 tasks." in out.stdout
+    assert "Covered: 14 of 14 tasks." in out.stdout
 
 
 # ---- the chat-only cases -----------------------------------------------------

@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable
 
+from planner.agency import AgencyRuleSet
 from planner.commitments import Commitment
 from planner.guidelines import GuidelineSet, Rule
 from planner.names import norm_name
@@ -71,8 +72,11 @@ class Constraints:
         return [e for e in self.exclusions if e.strength == "hard"]
 
 
-def _where(rule: Rule) -> str:
-    return f"brand guidelines §{rule.section}" if rule.section else f"brand guidelines ({rule.id})"
+BRAND, AGENCY = "brand guidelines", "agency rules"
+
+
+def _where(rule: Rule, source: str = BRAND) -> str:
+    return f"{source} §{rule.section}" if rule.section else f"{source} ({rule.id})"
 
 
 def _join(items: Iterable[str]) -> str:
@@ -92,8 +96,11 @@ def compose_constraints(
     requested_publishers: Iterable[str] = (),
     overrides: Iterable[str] = (),
     commitments: Iterable[Commitment] = (),
+    agency_rules: AgencyRuleSet | None = None,
 ) -> Constraints:
-    """Combine brand guidelines with what the user said into the rules the plan must follow.
+    """Combine brand guidelines and agency rules with what the user said into the rules the
+    plan must follow. Both rule sets are treated alike: exclusions union, provider allow-lists
+    intersect, hard can't be overridden, soft can.
 
     user_exclusions         publishers the user (chat or RFP) said not to run on
     user_allowed_providers  audience providers the user said to use (None = no statement)
@@ -117,10 +124,11 @@ def compose_constraints(
         if strength == "hard":
             entry["strength"] = "hard"
 
-    if guidelines is not None:
-        for rule in guidelines.rules_of("publisher_exclusion"):
+    rule_sets = [(rs, label) for rs, label in ((guidelines, BRAND), (agency_rules, AGENCY)) if rs is not None]
+    for rule_set, label in rule_sets:
+        for rule in rule_set.rules_of("publisher_exclusion"):
             for name in rule.values:
-                add(name, rule.strength, _where(rule))
+                add(name, rule.strength, _where(rule, label))
     for name in user_exclusions:
         add(name, "hard", "your request")
 
@@ -165,13 +173,16 @@ def compose_constraints(
 
     # ---- audience providers: hard allow-lists intersect ----
     allow_sets: list[tuple[str, list[str]]] = []
-    if guidelines is not None:
-        for rule in guidelines.rules_of("audience_provider_allow"):
+    rule_labels: list[str] = []  # which kinds of rule set contributed a hard allow-list
+    for rule_set, label in rule_sets:
+        for rule in rule_set.rules_of("audience_provider_allow"):
             if rule.strength == "hard":
-                allow_sets.append((_where(rule), list(rule.values)))
+                allow_sets.append((_where(rule, label), list(rule.values)))
+                if label not in rule_labels:
+                    rule_labels.append(label)
             else:
                 notices.append(Notice(INFO, "soft_provider_preference",
-                    f"{_where(rule).capitalize()} prefer {_join(rule.values)} for audience data, "
+                    f"{_where(rule, label).capitalize()} prefer {_join(rule.values)} for audience data, "
                     "but other providers can be used."))
     user_providers = list(user_allowed_providers) if user_allowed_providers else []
     if user_providers:
@@ -192,7 +203,7 @@ def compose_constraints(
             dropped = [n for n in user_providers if norm_name(n) not in keys]
             if dropped:
                 notices.append(Notice(INFO, "provider_narrowed",
-                    f"Brand guidelines allow only {_join(allowed)} for audience data, "
+                    f"{_join(rule_labels).capitalize()} allow only {_join(allowed)} for audience data, "
                     f"so I'm not using {_join(dropped)}."))
 
     return Constraints(exclusions=exclusions, allowed_providers=allowed, notices=tuple(notices))

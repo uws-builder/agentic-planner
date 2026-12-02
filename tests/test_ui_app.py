@@ -158,6 +158,7 @@ def test_plan_total_follows_the_budget_the_user_picked():
 # ---- brand rules -----------------------------------------------------------
 
 OPEN_ROAD = "override_open road channels"
+SHOPPABLE = "override_shoppable ctv exchange"
 
 
 def plan_tables(at: AppTest) -> list[str]:
@@ -167,12 +168,12 @@ def plan_tables(at: AppTest) -> list[str]:
 def test_verify_screen_shows_the_brand_rules_with_hard_rules_locked():
     at = build(fresh())
     text = page_text(at)
-    assert "Brand rules and restrictions" in text
+    assert "Rules and restrictions" in text
     assert "Won't run on:" in text and "Vortex Stream" in text
     assert "Audience data:** only Meridian Audience Data" in text
     assert "brand guidelines §1.1" in text
-    # only the soft rule can be toggled; the hard ones are not choices at all
-    assert {c.key for c in at.checkbox if c.key and c.key.startswith("override_")} == {OPEN_ROAD}
+    # only the soft rules (one from the guidelines, one from the agency) can be toggled
+    assert {c.key for c in at.checkbox if c.key and c.key.startswith("override_")} == {OPEN_ROAD, SHOPPABLE}
     assert not at.checkbox(key=OPEN_ROAD).value
 
 
@@ -346,3 +347,44 @@ def test_a_down_catalog_warns_but_the_plan_still_goes_ahead(monkeypatch):
     assert not at.multiselect  # nothing to pick from
     to_plan(at)
     assert "Your draft media plan" in page_text(at)
+
+
+# ---- agency rules -----------------------------------------------------------
+
+
+def test_the_agencys_hard_exclusion_is_locked_and_cited():
+    at = build(fresh())
+    text = page_text(at)
+    assert "Arena Live" in text and "agency rules §1" in text
+    assert not any("Arena Live" in c.label for c in at.checkbox)  # a hard rule is not a choice
+
+
+def test_the_plan_leaves_out_the_agencys_excluded_publisher():
+    at = to_plan(build(fresh()))
+    table = plan_tables(at)[0]
+    assert "| Arena Live |" not in table
+    assert "| Shoppable CTV Exchange |" not in table  # soft: out by default
+
+
+def test_the_agencys_soft_exclusion_can_be_included_anyway_with_a_warning():
+    at = build(fresh())
+    at.checkbox(key=SHOPPABLE).check().run()
+    assert "You chose to include Shoppable CTV Exchange" in page_text(at)
+    to_plan(at)
+    assert "| Shoppable CTV Exchange |" in plan_tables(at)[0]
+    assert "| Arena Live |" not in plan_tables(at)[0]
+
+
+def test_an_agency_rules_outage_warns_and_planning_goes_ahead(monkeypatch):
+    from planner.services import FakeAgencyRules, ServiceUnavailable
+
+    def down(self, agency_id):
+        raise ServiceUnavailable("agency rules store is down")
+
+    monkeypatch.setattr(FakeAgencyRules, "get", down)
+    at = build(fresh())
+    assert "couldn't load your agency's buying rules" in page_text(at)
+    assert not at.exception
+    to_plan(at)
+    assert "Your draft media plan" in page_text(at)
+    assert "| Arena Live |" in plan_tables(at)[0]  # the rule isn't known, so it isn't applied

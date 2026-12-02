@@ -3,6 +3,7 @@
   "chat": "Plan for Summit Ridge Outdoors, $500,000, June 1 to August 15, 2027. We want to build reach and also drive online purchases. Target adults 25-44 who camp and hike.",
   "advertiser": {
     "advertiser_id": "adv_summit_ridge",
+    "agency_id": "agy_peak_media",
     "name": "Summit Ridge Outdoors",
     "category": "Outdoor retail",
     "website": "summitridgeoutdoors.example"
@@ -41,6 +42,7 @@
       [
         "mer_hikers_campers"
       ]
-    ]
+    ],
+    "agency_rules_loaded": true
   }
 }

@@ -4,6 +4,7 @@
   "pdf": "Streaming TV Media Plan RFP (Sample).pdf",
   "advertiser": {
     "advertiser_id": "adv_summit_ridge",
+    "agency_id": "agy_peak_media",
     "name": "Summit Ridge Outdoors",
     "category": "Outdoor retail",
     "website": "summitridgeoutdoors.example"
@@ -65,6 +66,7 @@
       [
         "mer_adults_55_64"
       ]
-    ]
+    ],
+    "agency_rules_loaded": true
   }
 }

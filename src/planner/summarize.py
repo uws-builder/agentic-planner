@@ -39,6 +39,9 @@ statement, even when two sources disagree. Do not resolve disagreements.
 - Copy the supporting quote verbatim from the source. Never paraphrase it.
 - Only report what a source actually states. If no source mentions a field, \
 return an empty list for it. Never guess or fill gaps.
+- Budget is the single total budget, a plain number in US dollars. If a source offers \
+several alternative budgets or scenarios to plan side by side, report them as budget_tiers \
+(a short label and an amount each) and do not report them as the budget.
 - Budget is a plain number in US dollars. Dates are ISO (YYYY-MM-DD) and need a \
 full start and end; if a source gives only a rough period without dates, leave \
 timeframe empty and mention it in the note of another field only if relevant.
@@ -176,6 +179,7 @@ def needs_input(reconciled: Reconciled) -> dict[str, str]:
 LABELS = {
     "advertiser": "Advertiser",
     "budget_usd": "Budget",
+    "budget_tiers": "Budget tiers",
     "timeframe": "Timeframe",
     "goal_metric": "Goal",
     "target_audience": "Target audience",
@@ -186,13 +190,20 @@ LABELS = {
 }
 
 
+def item_texts(field: str, value: list[Any]) -> list[str]:
+    """One readable line per item of a list-valued field."""
+    if field == "budget_tiers":
+        return [f"{t['label']}: ${t['budget_usd']:,.0f}" for t in value]
+    return [str(v) for v in value]
+
+
 def format_value(field: str, value: Any) -> str:
     if field == "budget_usd":
         return f"${value:,.0f}"
+    if isinstance(value, list):
+        return "; ".join(item_texts(field, value))
     if field == "timeframe":
         return f"{value['start']} to {value['end']}"
-    if isinstance(value, list):
-        return "; ".join(value)
     return str(value)
 
 

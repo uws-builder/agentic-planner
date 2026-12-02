@@ -13,13 +13,25 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-SCHEMA_VERSION = "0.2"  # 0.2: target_audience is multi-valued; goal_metric descriptions tightened
+SCHEMA_VERSION = "0.3"  # 0.3: budget_tiers added. 0.2: target_audience multi-valued; goal_metric tightened
 
 SOURCES = ("chat", "pdf", "advertiser_record")
 
 _STR = {"type": "string"}
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
 _DATE = {"type": "string", "description": "ISO date, YYYY-MM-DD"}
+_TIERS = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "label": {"type": "string", "description": "Short name for the option, as the source calls it."},
+            "budget_usd": {"type": "number", "description": "Total budget for this option, in US dollars."},
+        },
+        "required": ["label", "budget_usd"],
+        "additionalProperties": False,
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -56,6 +68,12 @@ FIELDS: dict[str, FieldSpec] = {
         _STR_LIST,
         "Audience segments the plan should reach, as short descriptions. A source with "
         "primary and secondary audiences gives both.",
+    ),
+    "budget_tiers": FieldSpec(
+        "list",
+        _TIERS,
+        "Alternative total budgets or scenarios the user wants planned side by side (for example "
+        "'show me options at $400K, $600K and $800K'). Leave empty when a single budget is stated.",
     ),
     "restricted_publishers": FieldSpec(
         "list", _STR_LIST, "Publishers the advertiser will not run on."
@@ -139,6 +157,15 @@ def _check_value(field: str, value: Any) -> None:
         ok = isinstance(value, (int, float)) and not isinstance(value, bool)
     elif field == "timeframe":
         ok = isinstance(value, dict) and {"start", "end"} <= value.keys()
+    elif field == "budget_tiers":
+        ok = isinstance(value, list) and all(
+            isinstance(t, dict)
+            and set(t) == {"label", "budget_usd"}
+            and isinstance(t["label"], str) and t["label"].strip()
+            and isinstance(t["budget_usd"], (int, float)) and not isinstance(t["budget_usd"], bool)
+            and t["budget_usd"] > 0
+            for t in value
+        )
     elif spec.kind == "list":
         ok = isinstance(value, list) and all(isinstance(v, str) for v in value)
     else:

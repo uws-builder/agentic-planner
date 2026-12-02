@@ -30,20 +30,21 @@ from planner.cases import Case, discover_case_dirs, load_case
 from planner.commitments import active_in, timeframe_dates
 from planner.config import load_env
 from planner.context import build_context
-from planner.demo import DEMO_CASES, canned_mapping, demo_response
+from planner.demo import DEMO_CASES, canned_mapping, demo_response, has_canned
 from planner.model import AnthropicClient, ModelCallError, ScriptedClient
 from planner.names import norm_name
 from planner.plan import PlanError, build_dummy_plan, plan_table_markdown, summary_rows
 from planner.resolve import options_for, resolve
 from planner.rules import BLOCKER, INFO, WARNING, Constraints, compose_constraints, validate_plan
 from planner.schema import FIELDS, SCHEMA_VERSION
-from planner.services import FakeAudienceCatalog, FakeCommitments, FakeGuidelines
+from planner.services import FakeAgencyRules, FakeAudienceCatalog, FakeCommitments, FakeGuidelines
 from planner.summarize import (
     LABELS,
     NEEDS_INPUT,
     check_quotes,
     extract_intent,
     format_value,
+    item_texts,
     reconcile,
 )
 
@@ -54,6 +55,7 @@ DEMO, REAL = "Demo (canned response)", "Real model"
 BLANK = "(blank: type your own)"
 DEFAULT_ADVERTISER = {
     "advertiser_id": "adv_summit_ridge",
+    "agency_id": "agy_peak_media",
     "name": "Summit Ridge Outdoors",
     "category": "Outdoor retail",
 }
@@ -71,13 +73,20 @@ def load_cases() -> dict[str, Case]:
 CASES = load_cases()
 
 
+def demo_names() -> list[str]:
+    """Cases demo mode can replay: the two Summit Ridge ones first, then any other case
+    that has a canned reply."""
+    extra = sorted(n for n in CASES if has_canned(n) and n not in DEMO_CASES)
+    return list(DEMO_CASES) + extra
+
+
 # ---- state -----------------------------------------------------------------
 
 
 def reset_all() -> None:
     """Back to a clean screen 1 with nothing remembered."""
     for key in ("phase", "submitted", "run", "run_sig", "saved_choices", "saved_overrides",
-                "saved_segments", "draft_chat", "pdf_choice", "error"):
+                "saved_segments", "saved_tiers", "draft_chat", "pdf_choice", "error"):
         st.session_state.pop(key, None)
     for key in [k for k in st.session_state if str(k).startswith("choice_")]:
         del st.session_state[key]
@@ -118,6 +127,7 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
         advertiser=sub["advertiser"],
         commitments_service=FakeCommitments(),
         guideline_store=FakeGuidelines(),
+        agency_store=FakeAgencyRules(),
     )
     timings["gather"] = time.perf_counter() - t
 
@@ -142,7 +152,7 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
     # Map the audience to catalog segments. Providers don't depend on the user's choices,
     # so this can run now. If it fails the plan can still go ahead: unknown is a warning.
     t = time.perf_counter()
-    allowed = compose_constraints(guidelines=bundle.guidelines).allowed_providers
+    allowed = compose_constraints(guidelines=bundle.guidelines, agency_rules=bundle.agency_rules).allowed_providers
     mapping, visible, mapping_error = None, [], None
     try:
         catalog = FakeAudienceCatalog().segments()
@@ -172,7 +182,7 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
 with st.sidebar:
     st.header("Setup")
     mode = st.radio("Model", [DEMO, REAL], key="mode", on_change=reset_all)
-    names = list(DEMO_CASES) if mode == DEMO else list(CASES) + [BLANK]
+    names = demo_names() if mode == DEMO else list(CASES) + [BLANK]
     if st.session_state["case_name"] not in names:
         st.session_state["case_name"] = names[0]
     st.selectbox("Example case", names, key="case_name", on_change=on_example_change)
@@ -224,7 +234,7 @@ def render_cards(reconciled, saved: dict[str, int | None]) -> dict[str, int | No
             if result.status == "settled":
                 head.markdown(f"✅ **{label}**")
                 value = result.value
-                body.markdown("\n\n".join(value) if isinstance(value, list)
+                body.markdown("\n\n".join(item_texts(field, value)) if isinstance(value, list)
                               else format_value(field, value))
                 sources = ", ".join(sorted({c.source for c in result.candidates}))
                 body.caption(f"from {sources}")
@@ -271,6 +281,9 @@ def debug_panel(run: dict[str, Any]) -> None:
         + "; "
         + (f"guidelines '{guidelines.document_name}' v{guidelines.version} "
            f"({len(guidelines.rules)} rules)" if guidelines else "no guidelines")
+        + "; "
+        + (f"agency rules '{bundle.agency_rules.document_name}' ({len(bundle.agency_rules.rules)} rules)"
+           if bundle.agency_rules else "no agency rules")
         + ". Not yet part of what the model reads."
     )
     t1, t2, t3 = st.tabs(["What the model saw", "Raw extraction", "Quote check"])
@@ -356,6 +369,7 @@ def screen_input() -> None:
             st.session_state.pop("run", None)
             st.session_state["saved_choices"] = {}
             st.session_state.pop("saved_segments", None)
+            st.session_state.pop("saved_tiers", None)
             st.session_state["phase"] = "thinking"
         st.rerun()
 
@@ -398,6 +412,7 @@ def constraints_for(run: dict[str, Any], resolved, overrides: set[str]) -> Const
     start, end = timeframe_dates(resolved.values.get("timeframe"))
     return compose_constraints(
         guidelines=bundle.guidelines,
+        agency_rules=bundle.agency_rules,
         user_exclusions=resolved.values.get("restricted_publishers") or [],
         overrides=overrides,
         commitments=active_in(bundle.commitments or [], start, end),
@@ -409,7 +424,7 @@ def render_notice(notice) -> None:
 
 
 def render_rules(run: dict[str, Any], resolved) -> Constraints:
-    """The 'Brand rules' card. Hard rules are locked; soft ones can be included anyway
+    """The 'Rules and restrictions' card (brand guidelines and agency rules). Hard rules are locked; soft ones can be included anyway
     (with a warning). Returns the constraints with the user's overrides applied."""
     saved: set[str] = set(st.session_state.get("saved_overrides", set()))
     base = constraints_for(run, resolved, set())
@@ -417,7 +432,7 @@ def render_rules(run: dict[str, Any], resolved) -> Constraints:
         return base
 
     overrides: set[str] = set()
-    st.markdown("**Brand rules and restrictions**")
+    st.markdown("**Rules and restrictions**")
     with st.container(border=True):
         hard = base.hard_exclusions()
         if hard:
@@ -439,6 +454,37 @@ def render_rules(run: dict[str, Any], resolved) -> Constraints:
         for notice in final.notices:
             render_notice(notice)
     return final
+
+
+def tier_label(tier: dict[str, Any]) -> str:
+    return f"{tier['label']}: ${tier['budget_usd']:,.0f}"
+
+
+def chosen_tiers(resolved) -> list[dict[str, Any]]:
+    """The budget tiers to plan: the user's selection, or every tier if untouched."""
+    tiers = list(resolved.values.get("budget_tiers") or [])
+    saved = st.session_state.get("saved_tiers")
+    if saved is None:
+        return tiers
+    return [t for t in tiers if tier_label(t) in saved]
+
+
+def render_tiers(resolved) -> bool:
+    """Which of the offered budget tiers to plan (one plan each). True when ready to plan."""
+    tiers = list(resolved.values.get("budget_tiers") or [])
+    if not tiers:
+        return True
+    labels = [tier_label(t) for t in tiers]
+    st.markdown("**Budget options**")
+    with st.container(border=True):
+        st.caption("Your request offered several budgets. I'll draft one plan for each you pick.")
+        saved = st.session_state.get("saved_tiers")
+        default = [l for l in (saved if saved is not None else labels) if l in labels]
+        picked = st.multiselect("Plan these options", labels, default=default, key="tiers_choice")
+        st.session_state["saved_tiers"] = picked
+    if not picked:
+        st.caption("Pick at least one budget option to continue.")
+    return bool(picked)
 
 
 def chosen_segments(run: dict[str, Any]) -> list[Segment]:
@@ -507,15 +553,21 @@ def screen_verify(run: dict[str, Any]) -> None:
     st.session_state["saved_choices"] = choices
     resolved = resolve(reconciled, choices)
     audience_ready = render_audience(run, reconciled["target_audience"].value or [])
+    tiers_ready = render_tiers(resolved)
+    has_budget = resolved.values.get("budget_usd") is not None or bool(chosen_tiers(resolved))
     constraints = render_rules(run, resolved)
 
     back_col, create_col, _ = st.columns([1, 2, 2])
     back_col.button("← Back", key="back_to_input", on_click=go, args=("input",))
     create_col.button("Create media plan", type="primary", key="create_plan",
-                      disabled=not resolved.ready or bool(constraints.blockers) or not audience_ready,
+                      disabled=not resolved.ready or bool(constraints.blockers) or not audience_ready or not tiers_ready
+                      or (resolved.ready and not has_budget),
                       on_click=go, args=("plan",))
     if not resolved.ready:
         st.caption("Waiting on: " + ", ".join(LABELS[f] for f in resolved.pending))
+    elif not has_budget:
+        st.caption("I still need a budget, or budget options, before I can plan. "
+                   "Go back and add one to your request.")
     if constraints.blockers:
         st.caption("I can't plan until the problem above is resolved.")
     if st.session_state.get("debug"):
@@ -536,24 +588,36 @@ def screen_plan(run: dict[str, Any]) -> None:
 
     step_indicator(3)
     st.subheader("Your draft media plan")
-    plan = None
-    try:
-        plan = build_dummy_plan(resolved.values, constraints=constraints)
-        violations = validate_plan(plan, constraints)
-    except PlanError as err:
-        st.warning(str(err))
-    else:
+    tiers = chosen_tiers(resolved)
+    scenarios = [(tier_label(t), t["budget_usd"]) for t in tiers] or [(None, resolved.values.get("budget_usd"))]
+    plans: list[tuple[str | None, Any, str | None]] = []  # (label, plan, problem)
+    for label, amount in scenarios:
+        try:
+            plan = build_dummy_plan({**resolved.values, "budget_usd": amount}, constraints=constraints)
+            violations = validate_plan(plan, constraints)
+        except PlanError as err:
+            plans.append((label, None, str(err)))
+            continue
         if violations:  # the validator is the last line of defense; this should never show
-            st.error("I can't show this plan because it breaks a rule I know about:")
-            for v in violations:
-                st.markdown(f"- {v.reason}")
-            plan = None
-    if plan is not None:
+            plans.append((label, None, "I can't show this plan because it breaks a rule I know about: "
+                          + " ".join(v.reason for v in violations)))
+        else:
+            plans.append((label, plan, None))
+
+    shown = [p for _, p, _ in plans if p is not None]
+    for label, _, problem in plans:
+        if problem:
+            st.warning(f"{label}: {problem}" if label else problem)
+    if shown:
         for notice in constraints.warnings:
             st.warning(notice.text)
         st.markdown("**What I'm planning for**")
         with st.container(border=True):
             rows = summary_rows(resolved.values)
+            if tiers:  # the tiers replace the single budget
+                rows = [(l, "; ".join(t["label"] + ": $" + format(t["budget_usd"], ",.0f") for t in tiers)
+                         if l == LABELS["budget_usd"] else txt)
+                        for l, txt in rows if l != LABELS["budget_tiers"]]
             segments = chosen_segments(run)
             if segments:
                 rows.append(("Audience segments", ", ".join(f"{s.name} ({s.provider})" for s in segments)))
@@ -563,18 +627,24 @@ def screen_plan(run: dict[str, Any]) -> None:
                     f"**{label}**  \n{text.replace('; ', ', ')}"
                 )
 
-        st.markdown("**Draft plan**")
-        st.markdown(plan_table_markdown(plan))
-        if plan.excluded:
+        st.markdown("**Draft plan**" if len(shown) == 1 else "**Draft plans**")
+        if len(shown) == 1:
+            st.markdown(plan_table_markdown(shown[0]))
+        else:
+            for tab, (label, plan, _) in zip(st.tabs([l for l, p, _ in plans if p is not None]),
+                                             [x for x in plans if x[1] is not None]):
+                with tab:
+                    st.markdown(plan_table_markdown(plan))
+        if shown[0].excluded:
             st.caption("Left out because of your restrictions and brand guidelines: "
-                       + ", ".join(plan.excluded) + ".")
+                       + ", ".join(shown[0].excluded) + ".")
         st.caption(
             "Illustrative draft: every number here is made up. The real plan will come from "
             "your inventory, pricing and an optimizer."
         )
         with st.expander("What the plan step received"):
-            st.json({**resolved.to_dict(), "audience_segments": [s.id for s in chosen_segments(run)]},
-                    expanded=2)
+            st.json({**resolved.to_dict(), "audience_segments": [s.id for s in chosen_segments(run)],
+                     "planned_budgets": [a for _, a in scenarios]}, expanded=2)
 
     back_col, restart_col, _ = st.columns([1, 1, 2])
     back_col.button("← Back", key="back_to_verify", on_click=go, args=("verify",))

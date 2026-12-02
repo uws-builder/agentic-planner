@@ -21,6 +21,7 @@ DEDUPE = 0.82
 FIELD_ORDER = (
     "advertiser",
     "budget_usd",
+    "budget_tiers",
     "timeframe",
     "goal_metric",
     "target_audience",
@@ -164,6 +165,8 @@ def summary_rows(values: dict[str, Any]) -> list[tuple[str, str]]:
     rows = []
     for field in FIELD_ORDER:
         value = values.get(field)
+        if field == "budget_tiers" and not value:
+            continue  # only shown when the request actually offered tiers
         text = "not stated" if value in (None, [], "") else format_value(field, value)
         rows.append((LABELS[field], text))
     return rows
