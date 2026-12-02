@@ -44,8 +44,11 @@ class ScriptedClient:
     responses: list[dict[str, Any]]
     calls: list[dict[str, Any]] = field(default_factory=list)
     # Replies chosen by the name of the requested output instead of by order. By default the
-    # tier extraction finds no tiers, so scripts written before it existed keep working.
-    by_output: dict[str, dict[str, Any]] = field(default_factory=lambda: {"tier_extraction": {"tiers": []}})
+    # tier extraction finds no tiers and the publisher mapping maps nothing, so scripts written
+    # before those calls existed keep working.
+    by_output: dict[str, dict[str, Any]] = field(
+        default_factory=lambda: {"tier_extraction": {"tiers": []}, "publisher_mapping": {"mappings": []}}
+    )
 
     def call_json(self, system: str, user: str, spec: OutputSpec) -> dict[str, Any]:
         self.calls.append({"system": system, "user": user, "output": spec.name})

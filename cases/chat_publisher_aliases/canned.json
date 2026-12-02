@@ -1,0 +1,60 @@
+{
+  "advertiser": [
+    {
+      "source": "chat",
+      "value": "Summit Ridge Outdoors",
+      "quote": "Summit Ridge Outdoors"
+    },
+    {
+      "source": "advertiser_record",
+      "value": "Summit Ridge Outdoors",
+      "quote": "Summit Ridge Outdoors"
+    }
+  ],
+  "budget_usd": [
+    {
+      "source": "chat",
+      "value": 500000,
+      "quote": "$500,000"
+    }
+  ],
+  "timeframe": [
+    {
+      "source": "chat",
+      "value": {
+        "start": "2027-06-01",
+        "end": "2027-08-15"
+      },
+      "quote": "June 1 to August 15, 2027"
+    }
+  ],
+  "goal_metric": [
+    {
+      "source": "chat",
+      "value": "online purchases",
+      "quote": "Goal is online purchases"
+    }
+  ],
+  "target_audience": [
+    {
+      "source": "chat",
+      "value": [
+        "Adults 25-44 who camp and hike"
+      ],
+      "quote": "adults 25-44 who camp and hike"
+    }
+  ],
+  "restricted_publishers": [
+    {
+      "source": "chat",
+      "value": [
+        "DNN",
+        "Hollow Peak"
+      ],
+      "quote": "Don't run on DNN or Hollow Peak"
+    }
+  ],
+  "audience_provider_restriction": [],
+  "existing_commitments": [],
+  "buying_preferences": []
+}

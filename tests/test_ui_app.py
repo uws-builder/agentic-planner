@@ -344,7 +344,7 @@ def test_a_down_catalog_warns_but_the_plan_still_goes_ahead(monkeypatch):
     monkeypatch.setattr(FakeAudienceCatalog, "segments", down)
     at = build(fresh())
     assert "couldn't match your audience to our catalog" in page_text(at)
-    assert not at.multiselect  # nothing to pick from
+    assert "segments_choice" not in {m.key for m in at.multiselect}  # nothing to pick from
     to_plan(at)
     assert "Your draft media plan" in page_text(at)
 

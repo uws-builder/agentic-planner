@@ -43,6 +43,7 @@
         "mer_hikers_campers"
       ]
     ],
-    "agency_rules_loaded": true
+    "agency_rules_loaded": true,
+    "restricted_publisher_entities": []
   }
 }

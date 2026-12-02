@@ -194,3 +194,22 @@ def test_a_disallowed_provider_pick_fails_end_to_end():
     checks = run("summit_ridge_clean", sneaky)
     names = {c.name for c in checks if c.task == "map_audience" and not c.passed}
     assert "every id exists in the catalog and its provider is allowed" in names
+
+
+def test_acceptable_extras_are_not_penalized_but_other_extras_are(catalog):
+    case = load_case(CASES_DIR / "summit_ridge_clean")
+    base = ["mer_adults_25_34", "mer_adults_35_44", "mer_adults_45_54", "mer_hikers_campers", "mer_adults_55_64"]
+    desc = "Primary: U.S. adults 25-54 who hike, camp or spend regular time outdoors"
+
+    def mapping(extra):
+        return map_audience([desc], catalog, [MERIDIAN],
+                            ScriptedClient([{"mappings": [{"description": desc, "segment_ids": base + extra,
+                                                           "rationale": "r"}]}]))
+
+    ok = ["mer_household_income_100k", "mer_road_trip_travelers", "mer_birdwatchers", "mer_runners",
+          "mer_outdoor_gear_apparel_shoppers", "mer_fly_fishing_enthusiasts"]
+    assert failed(mapping_checks(case, mapping(ok))) == set()  # 11 chosen, all defensible
+    off = ["mer_golfers", "mer_console_gamers", "mer_cat_owners", "mer_home_cooks", "mer_parents_of_young_children",
+           "mer_new_vehicle_intenders", "mer_international_travelers", "mer_pet_supply_shoppers"]
+    assert set(off) <= {seg.id for seg in catalog}
+    assert "at least 50% of chosen segments are wanted (precision)" in failed(mapping_checks(case, mapping(ok[:1] + off)))

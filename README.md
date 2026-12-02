@@ -56,17 +56,27 @@ providers, and every segment id it returns is checked against the catalog afterw
 invented or from a disallowed provider is rejected. The planner confirms the mapping on the
 Verify screen.
 
+### Publisher mapping
+
+A request says "don't run on DNN or Hollow Peak"; the plan works with catalog entries. Mapping
+is mostly plain code: an exact name or alias match ("DNN" is Dispatch Now News Network), and a
+parent brings its properties (excluding a company excludes what it owns). Only the names left
+over go to the model. Two properties hold whatever the model says: mapping can only **widen**
+what is excluded (the names as given always stay excluded, so a wrong or failed mapping never
+removes an exclusion), and every id it returns is checked against the catalog. The planner
+confirms the result on the Verify screen.
+
 ## What works today
 
 - Three-screen Streamlit UI: **Input** (chat + RFP) → **Verify** (summary, conflicts, audience
-  segments, budget options, rules) → **Plan** (per publisher: buying model, budget, CPM,
+  segments, publisher restrictions, budget options, rules) → **Plan** (per publisher: buying model, budget, CPM,
   impressions, reach and frequency, plus totals with a blended CPM; one plan per budget option
   when several are offered).
 - Context assembly from a chat message, a PDF, and fake services that serve commitments,
   brand guidelines, agency rules and an audience catalog, with fault injection for failures.
 - Structured extraction using the Anthropic Messages API, with a separate small call for
   budget tiers.
-- Reconciliation, quote checking, audience mapping with id validation.
+- Reconciliation, quote checking, audience mapping and publisher mapping, both with id validation.
 - Rule composition and a plan validator, including commitment floors.
 - A dummy deterministic plan generator that honors the composed constraints; every line is
   labeled Guaranteed.
@@ -76,13 +86,12 @@ Verify screen.
 
 - Real planning: the plan is deterministic dummy data. There is no optimizer or real inventory.
 - Choosing inventory (which publishers and placements) beyond the dummy catalog.
-- Mapping restricted publisher names from the request to catalog entries, with confirmation.
 - Compiling brand-guideline and agency-rule prose into rules at upload (fixtures stand in).
 - Judge-graded evals for subjective quality such as audience relevance.
 
 ## Evals
 
-The system is broken into 14 tasks (read the RFP, load guidelines, extract candidates, resolve
+The system is broken into 15 tasks (read the RFP, load guidelines, extract candidates, resolve
 the goal, map the audience, compose constraints, confirm the summary, and so on). Every check
 is tagged to one task, so the eval grid is a task-by-case table:
 
@@ -134,6 +143,7 @@ src/planner/
   schema.py, summarize.py extraction schema, extraction call, reconcile, render
   tiers.py                budget tiers: their own small model call
   audiences.py            audience mapping with the boundary filter and id validation
+  publishers.py           publisher mapping: name, alias and parent matching, then the model
   model.py                model client interface, scripted client, Anthropic client
   rules.py                rule composition and plan validator
   commitments.py, guidelines.py, agency.py, services.py
@@ -144,7 +154,7 @@ src/planner/
   ui/streamlit_app.py     the three screens
 scripts/run_evals.py      the eval grid
 cases/                    eval cases: inputs, expected values, canned replies
-fixtures/                 made-up advertisers, commitments, guidelines, agency rules, catalog
+fixtures/                 made-up advertisers, commitments, guidelines, agency rules, catalogs
 tests/                    unit, UI (Streamlit AppTest) and safeguard tests
 githooks/                 pre-commit and pre-push checks
 ```

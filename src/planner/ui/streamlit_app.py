@@ -33,11 +33,18 @@ from planner.context import build_context
 from planner.demo import DEMO_CASES, has_canned, scripted_client
 from planner.model import AnthropicClient, ModelCallError
 from planner.names import norm_name
+from planner.publishers import Publisher, exclusion_names, map_publishers
 from planner.plan import PlanError, build_dummy_plan, plan_table_markdown, summary_rows
 from planner.resolve import options_for, resolve
 from planner.rules import BLOCKER, INFO, WARNING, Constraints, compose_constraints, validate_plan
 from planner.schema import FIELDS, SCHEMA_VERSION
-from planner.services import FakeAgencyRules, FakeAudienceCatalog, FakeCommitments, FakeGuidelines
+from planner.services import (
+    FakeAgencyRules,
+    FakeAudienceCatalog,
+    FakeCommitments,
+    FakeGuidelines,
+    FakePublisherCatalog,
+)
 from planner.summarize import (
     LABELS,
     NEEDS_INPUT,
@@ -92,7 +99,7 @@ def demo_names() -> list[str]:
 def reset_all() -> None:
     """Back to a clean screen 1 with nothing remembered."""
     for key in ("phase", "submitted", "run", "run_sig", "saved_choices", "saved_overrides",
-                "saved_segments", "saved_tiers", "draft_chat", "pdf_choice", "error"):
+                "saved_segments", "saved_tiers", "saved_publishers", "draft_chat", "pdf_choice", "error"):
         st.session_state.pop(key, None)
     for key in [k for k in st.session_state if str(k).startswith("choice_")]:
         del st.session_state[key]
@@ -165,8 +172,23 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
         mapping_error = f"{type(err).__name__}: {err}"
     timings["map"] = time.perf_counter() - t
 
+    # Match the publishers the planner said not to run on to catalog entries. The names as
+    # given stay excluded regardless, so a failure here only means less widening.
+    publisher_catalog: list[Publisher] = []
+    publisher_mapping, publisher_error = None, None
+    try:
+        publisher_catalog = FakePublisherCatalog().publishers()
+        publisher_mapping = map_publishers(
+            reconciled["restricted_publishers"].value or [], publisher_catalog, client
+        )
+    except Exception as err:  # noqa: BLE001 - any failure here is a warning, not a crash
+        publisher_error = f"{type(err).__name__}: {err}"
+
     usage = getattr(client, "last_usage", None)
     return {
+        "publisher_mapping": publisher_mapping,
+        "publisher_catalog": publisher_catalog,
+        "publisher_error": publisher_error,
         "mapping": mapping,
         "visible_segments": visible,
         "allowed_providers": allowed,
@@ -272,6 +294,9 @@ def debug_panel(run: dict[str, Any]) -> None:
             t=f" · {run['tokens']}" if run["tokens"] else "",
             v=timings["verify"] * 1000, r=timings["reconcile"] * 1000, m=timings["map"])
     )
+    if run["publisher_mapping"] is not None and run["publisher_mapping"].rejected:
+        st.caption("Publisher ids the harness rejected: " + "; ".join(
+            f"{r.publisher_id} ({r.reason})" for r in run["publisher_mapping"].rejected))
     if run["mapping"] is not None and run["mapping"].rejected:
         st.caption("Audience ids the harness rejected: " + "; ".join(
             f"{r.segment_id} ({r.reason})" for r in run["mapping"].rejected))
@@ -373,6 +398,7 @@ def screen_input() -> None:
             st.session_state["saved_choices"] = {}
             st.session_state.pop("saved_segments", None)
             st.session_state.pop("saved_tiers", None)
+            st.session_state.pop("saved_publishers", None)
             st.session_state["phase"] = "thinking"
         st.rerun()
 
@@ -423,7 +449,8 @@ def constraints_for(run: dict[str, Any], resolved, overrides: set[str]) -> Const
     return compose_constraints(
         guidelines=bundle.guidelines,
         agency_rules=bundle.agency_rules,
-        user_exclusions=resolved.values.get("restricted_publishers") or [],
+        user_exclusions=exclusion_names(
+            resolved.values.get("restricted_publishers") or [], chosen_publishers(run)),
         overrides=overrides,
         commitments=active_commitments(run, resolved),
         budget=budget,
@@ -502,6 +529,53 @@ def render_tiers(resolved, floor_total: float = 0.0) -> bool:
     return bool(picked)
 
 
+def chosen_publishers(run: dict[str, Any]) -> list[Publisher]:
+    """The catalog entries to exclude beyond the names as given: the planner's confirmed
+    choice, or the mapping's picks if untouched."""
+    options = {p.id: p for p in run["publisher_catalog"]}
+    saved = st.session_state.get("saved_publishers")
+    if saved is None:
+        saved = run["publisher_mapping"].entity_ids() if run["publisher_mapping"] is not None else []
+    return [options[i] for i in saved if i in options]
+
+
+def render_publishers(run: dict[str, Any], names: list[str]) -> None:
+    """The 'Publisher restrictions' card: what each name you gave refers to in our catalog,
+    editable. The names as given are always excluded; this only adds catalog entries."""
+    if not names:
+        return
+    st.markdown("**Publisher restrictions**")
+    if run["publisher_error"] or run["publisher_mapping"] is None:
+        st.warning("I couldn't check your restricted publishers against our catalog. I'm keeping "
+                   "the names exactly as you gave them, but brands or properties that go by other "
+                   "names may not be excluded.")
+        return
+    mapping = run["publisher_mapping"]
+    options = {p.id: p for p in run["publisher_catalog"]}
+    with st.container(border=True):
+        for res in mapping.resolutions:
+            st.markdown(f"“{res.requested}”")
+            if not res.publishers:
+                st.caption("Not in our catalog, so it can't appear in the plan. I'll keep it excluded anyway.")
+                continue
+            matched = ", ".join(p.name for p in res.publishers)
+            if res.how == "exact":
+                st.caption(f"Matches by name or alias: {matched}.")
+            else:
+                st.caption(f"{(res.rationale or 'Matched by the model').rstrip('.')}. Matched: {matched}.")
+            if res.expanded:
+                st.caption("It owns " + ", ".join(p.name for p in res.expanded)
+                           + ", so those are excluded too.")
+        saved = st.session_state.get("saved_publishers")
+        default = [i for i in (saved if saved is not None else mapping.entity_ids()) if i in options]
+        picked = st.multiselect(
+            "Also exclude these catalog entries", list(options), default=default, key="publishers_choice",
+            format_func=lambda i: f"{options[i].name} · {options[i].kind}",
+        )
+        st.session_state["saved_publishers"] = picked
+        st.caption("The names you gave are always excluded. This adds the catalog entries they refer to.")
+
+
 def chosen_segments(run: dict[str, Any]) -> list[Segment]:
     """The audience segments the user has confirmed (or the mapping's picks if untouched)."""
     options = {s.id: s for s in run["visible_segments"]}
@@ -568,6 +642,7 @@ def screen_verify(run: dict[str, Any]) -> None:
     st.session_state["saved_choices"] = choices
     resolved = resolve(reconciled, choices)
     audience_ready = render_audience(run, reconciled["target_audience"].value or [])
+    render_publishers(run, reconciled["restricted_publishers"].value or [])
     tiers_ready = render_tiers(resolved, sum(f.amount for f in floors_for(active_commitments(run, resolved))))
     has_budget = resolved.values.get("budget_usd") is not None or bool(chosen_tiers(resolved))
     constraints = render_rules(run, resolved)

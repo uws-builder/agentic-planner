@@ -1,0 +1,11 @@
+{
+  "mappings": [
+    {
+      "requested": "Hollow Peak",
+      "publisher_ids": [
+        "pub_hollow_peak_media"
+      ],
+      "rationale": "Hollow Peak Media is the only catalog entry with that name."
+    }
+  ]
+}

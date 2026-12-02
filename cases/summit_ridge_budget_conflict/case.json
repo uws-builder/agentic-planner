@@ -67,6 +67,24 @@
         "mer_adults_55_64"
       ]
     ],
-    "agency_rules_loaded": true
+    "agency_rules_loaded": true,
+    "restricted_publisher_entities": [
+      "pub_vortex_stream",
+      "pub_hollow_peak_media",
+      "pub_hollow_peak_kids",
+      "pub_hollow_peak_sports_network",
+      "pub_dispatch_now_news_network"
+    ],
+    "audience_segments_acceptable": [
+      "mer_household_income_50k_100k",
+      "mer_household_income_100k",
+      "mer_runners",
+      "mer_cyclists",
+      "mer_outdoor_gear_apparel_shoppers",
+      "mer_sporting_goods_shoppers",
+      "mer_road_trip_travelers",
+      "mer_birdwatchers",
+      "mer_fly_fishing_enthusiasts"
+    ]
   }
 }

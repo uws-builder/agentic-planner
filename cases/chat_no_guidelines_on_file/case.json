@@ -47,6 +47,7 @@
         "brt_adults_45_54"
       ]
     ],
-    "agency_rules_loaded": false
+    "agency_rules_loaded": false,
+    "restricted_publisher_entities": []
   }
 }

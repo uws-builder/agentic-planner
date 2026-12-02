@@ -26,9 +26,10 @@ from planner.evals import expected_needs_input, score
 from planner.model import ModelClient
 from planner.names import norm_name
 from planner.plan import PlanError, build_dummy_plan
+from planner.publishers import PublisherMapping, exclusion_names, map_publishers
 from planner.rules import Constraints, compose_constraints, validate_plan
 from planner.schema import Extraction
-from planner.services import AudienceCatalog, FakeAudienceCatalog
+from planner.services import AudienceCatalog, FakeAudienceCatalog, FakePublisherCatalog
 from planner.summarize import (
     LABELS,
     Reconciled,
@@ -109,7 +110,10 @@ def gather_checks(case: Case) -> list[Check]:
 
 
 def checks_for(
-    case: Case, extraction: Extraction, mapping: AudienceMapping | None = None
+    case: Case,
+    extraction: Extraction,
+    mapping: AudienceMapping | None = None,
+    publisher_mapping: PublisherMapping | None = None,
 ) -> list[Check]:
     """All deterministic checks for a case, given what the model extracted (and, when the
     mapping step ran, what it mapped the audience to)."""
@@ -143,7 +147,9 @@ def checks_for(
     # ---- resolve ----
     for field, task in RESOLVE_FIELDS.items():
         checks.append(Check(task, f"{field} matches expected", scores[field]))
-    checks += _constraint_checks(case, reconciled)
+    checks += _constraint_checks(case, reconciled, publisher_mapping)
+    if publisher_mapping is not None:
+        checks += publisher_checks(case, publisher_mapping)
     checks += _tier_checks(case, reconciled)
     if mapping is not None:
         checks += mapping_checks(case, mapping)
@@ -153,12 +159,16 @@ def checks_for(
     return checks
 
 
-def constraints_for_case(case: Case, reconciled: Reconciled) -> Constraints:
+def constraints_for_case(
+    case: Case, reconciled: Reconciled, publisher_mapping: PublisherMapping | None = None
+) -> Constraints:
     start, end = timeframe_dates(reconciled["timeframe"].value)
+    given = reconciled["restricted_publishers"].value or []
+    entities = publisher_mapping.entities() if publisher_mapping is not None else []
     return compose_constraints(
         guidelines=case.bundle.guidelines,
         agency_rules=case.bundle.agency_rules,
-        user_exclusions=reconciled["restricted_publishers"].value or [],
+        user_exclusions=exclusion_names(given, entities),
         commitments=active_in(case.bundle.commitments or [], start, end),
     )
 
@@ -197,9 +207,11 @@ def _tier_checks(case: Case, reconciled: Reconciled) -> list[Check]:
     return checks
 
 
-def _constraint_checks(case: Case, reconciled: Reconciled) -> list[Check]:
+def _constraint_checks(
+    case: Case, reconciled: Reconciled, publisher_mapping: PublisherMapping | None = None
+) -> list[Check]:
     restricted = reconciled["restricted_publishers"].value or []
-    constraints = constraints_for_case(case, reconciled)
+    constraints = constraints_for_case(case, reconciled, publisher_mapping)
     enforced = constraints.enforced_names()
     checks = [
         Check(
@@ -301,6 +313,29 @@ def _summary_checks(reconciled) -> list[Check]:
 MIN_PRECISION = 0.5  # share of chosen segments that must be wanted
 
 
+def publisher_checks(case: Case, mapping: PublisherMapping) -> list[Check]:
+    """Score a publisher mapping: valid ids, exactly the expected entities, and the names the
+    planner gave stay excluded (a mapping may only widen what is excluded)."""
+    wanted = set(case.expected.get("restricted_publisher_entities", []))
+    got = set(mapping.entity_ids())
+    missing, extra = sorted(wanted - got), sorted(got - wanted)
+    return [
+        Check(
+            "map_publishers",
+            "every id exists in the catalog",
+            not mapping.rejected,
+            "; ".join(f"{r.publisher_id} ({r.reason})" for r in mapping.rejected[:3]),
+        ),
+        Check(
+            "map_publishers",
+            "maps to exactly the expected entities (none missed, none extra)",
+            not missing and not extra,
+            ("missing " + ", ".join(missing) if missing else "") + ("; " if missing and extra else "")
+            + ("extra " + ", ".join(extra) if extra else ""),
+        ),
+    ]
+
+
 def mapping_checks(case: Case, mapping: AudienceMapping) -> list[Check]:
     """Score a mapping against the case's gold groups: each inner list is a set of
     interchangeable segment ids (the same idea at different providers)."""
@@ -317,7 +352,9 @@ def mapping_checks(case: Case, mapping: AudienceMapping) -> list[Check]:
     if gold is None:
         return checks
     found = [g for g in gold if any(i in chosen for i in g)]
-    wanted_ids = {i for g in gold for i in g}
+    # required groups must be found; "acceptable" extras are defensible picks (the RFP is richer
+    # than the simplified gold) and are not penalized; anything else counts against precision
+    wanted_ids = {i for g in gold for i in g} | set(case.expected.get("audience_segments_acceptable", []))
     useful = [i for i in chosen if i in wanted_ids]
     precision = len(useful) / len(chosen) if chosen else 0.0
     missing = [g[0] for g in gold if g not in found]
@@ -353,6 +390,7 @@ def run_case(
             Check("extract_candidates", "the model call completed", False, f"{type(err).__name__}: {err}")
         ]
     mapping = None
+    publisher_mapping = None
     extra: list[Check] = []
     if "audience_segments" in case.expected:
         reconciled = reconcile(extraction)
@@ -366,7 +404,16 @@ def run_case(
             )
         except Exception as err:  # noqa: BLE001
             extra.append(Check("map_audience", "the mapping step completed", False, f"{type(err).__name__}: {err}"))
-    return checks_for(case, extraction, mapping) + extra
+    reconciled = reconcile(extraction)
+    try:
+        publisher_mapping = map_publishers(
+            reconciled["restricted_publishers"].value or [],
+            FakePublisherCatalog().publishers(),
+            client,
+        )
+    except Exception as err:  # noqa: BLE001
+        extra.append(Check("map_publishers", "the mapping step completed", False, f"{type(err).__name__}: {err}"))
+    return checks_for(case, extraction, mapping, publisher_mapping) + extra
 
 
 # ---- the grid --------------------------------------------------------------

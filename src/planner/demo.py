@@ -116,9 +116,14 @@ def scripted_client(case_name: str):
     mapping = canned_mapping(case_name)
     if mapping is not None:
         replies.append(copy.deepcopy(mapping))
+    publishers_path = CASES_DIR / case_name / "canned_publishers.json"
+    publishers = json.loads(publishers_path.read_text()) if publishers_path.is_file() else {"mappings": []}
     return ScriptedClient(
         replies,
-        by_output={"tier_extraction": {"tiers": [
-            {"source": c["source"], "label": c["value"]["label"],
-             "budget_usd": c["value"]["budget_usd"], "quote": c["quote"]} for c in tiers]}},
+        by_output={
+            "tier_extraction": {"tiers": [
+                {"source": c["source"], "label": c["value"]["label"],
+                 "budget_usd": c["value"]["budget_usd"], "quote": c["quote"]} for c in tiers]},
+            "publisher_mapping": publishers,
+        },
     )

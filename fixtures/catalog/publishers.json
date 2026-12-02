@@ -1,0 +1,259 @@
+{
+ "draft": true,
+ "note": "Fake publisher catalog for evals. Includes parents with properties and near-duplicate names on purpose.",
+ "publishers": [
+  {
+   "id": "pub_northlight_streaming",
+   "name": "Northlight Streaming",
+   "kind": "Premium SVOD",
+   "aliases": [
+    "Northlight"
+   ],
+   "parent_id": "pub_northlight_media_group"
+  },
+  {
+   "id": "pub_vortex_stream",
+   "name": "Vortex Stream",
+   "kind": "Premium SVOD",
+   "aliases": [
+    "Vortex"
+   ],
+   "parent_id": null
+  },
+  {
+   "id": "pub_summit_network_apps",
+   "name": "Summit Network Apps",
+   "kind": "Network / vMVPD",
+   "aliases": [
+    "Summit Apps"
+   ],
+   "parent_id": null
+  },
+  {
+   "id": "pub_hollow_peak_media",
+   "name": "Hollow Peak Media",
+   "kind": "Network / vMVPD",
+   "aliases": [
+    "HPM"
+   ],
+   "parent_id": null
+  },
+  {
+   "id": "pub_trailcast_fast",
+   "name": "TrailCast FAST",
+   "kind": "FAST",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_open_road_channels",
+   "name": "Open Road Channels",
+   "kind": "FAST",
+   "aliases": [
+    "Open Road"
+   ],
+   "parent_id": null
+  },
+  {
+   "id": "pub_arena_live",
+   "name": "Arena Live",
+   "kind": "Live sports",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_dispatch_now_news_network",
+   "name": "Dispatch Now News Network",
+   "kind": "Live news",
+   "aliases": [
+    "DNN",
+    "Dispatch Now"
+   ],
+   "parent_id": null
+  },
+  {
+   "id": "pub_shoppable_ctv_exchange",
+   "name": "Shoppable CTV Exchange",
+   "kind": "Performance CTV",
+   "aliases": [
+    "Shoppable CTV"
+   ],
+   "parent_id": null
+  },
+  {
+   "id": "pub_northlight_media_group",
+   "name": "Northlight Media Group",
+   "kind": "Media company",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_northlight_studios",
+   "name": "Northlight Studios",
+   "kind": "Premium SVOD",
+   "aliases": [],
+   "parent_id": "pub_northlight_media_group"
+  },
+  {
+   "id": "pub_hollow_peak_kids",
+   "name": "Hollow Peak Kids",
+   "kind": "Kids network",
+   "aliases": [],
+   "parent_id": "pub_hollow_peak_media"
+  },
+  {
+   "id": "pub_hollow_peak_sports_network",
+   "name": "Hollow Peak Sports Network",
+   "kind": "Live sports",
+   "aliases": [],
+   "parent_id": "pub_hollow_peak_media"
+  },
+  {
+   "id": "pub_vortex_studios_network",
+   "name": "Vortex Studios Network",
+   "kind": "Network / vMVPD",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_open_road_auto_network",
+   "name": "Open Road Auto Network",
+   "kind": "Auto enthusiast network",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_summit_daily_news",
+   "name": "Summit Daily News",
+   "kind": "Digital news",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_cedar_falls_gazette",
+   "name": "Cedar Falls Gazette",
+   "kind": "Digital news",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_pinecrest_radio",
+   "name": "Pinecrest Radio",
+   "kind": "Audio",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_lakeshore_sports_network",
+   "name": "Lakeshore Sports Network",
+   "kind": "Live sports",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_granite_peak_outdoor_tv",
+   "name": "Granite Peak Outdoor TV",
+   "kind": "FAST",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_wildwood_streaming",
+   "name": "Wildwood Streaming",
+   "kind": "Premium SVOD",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_ember_kitchen_network",
+   "name": "Ember Kitchen Network",
+   "kind": "Lifestyle network",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_bluebird_kids_tv",
+   "name": "Bluebird Kids TV",
+   "kind": "Kids network",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_harbor_business_report",
+   "name": "Harbor Business Report",
+   "kind": "Digital news",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_atlas_documentary_channel",
+   "name": "Atlas Documentary Channel",
+   "kind": "Network / vMVPD",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_redwood_music_stream",
+   "name": "Redwood Music Stream",
+   "kind": "Audio",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_quill_podcast_network",
+   "name": "Quill Podcast Network",
+   "kind": "Audio",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_frontier_westerns_fast",
+   "name": "Frontier Westerns FAST",
+   "kind": "FAST",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_nova_sci_fi_fast",
+   "name": "Nova Sci-Fi FAST",
+   "kind": "FAST",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_tidewater_local_news",
+   "name": "Tidewater Local News",
+   "kind": "Live news",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_orbit_gaming_live",
+   "name": "Orbit Gaming Live",
+   "kind": "Live streaming",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_cobalt_finance_news",
+   "name": "Cobalt Finance News",
+   "kind": "Digital news",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_marigold_lifestyle",
+   "name": "Marigold Lifestyle",
+   "kind": "Lifestyle network",
+   "aliases": [],
+   "parent_id": null
+  },
+  {
+   "id": "pub_ironwood_motorsports",
+   "name": "Ironwood Motorsports",
+   "kind": "Live sports",
+   "aliases": [],
+   "parent_id": null
+  }
+ ]
+}

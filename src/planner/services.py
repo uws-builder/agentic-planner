@@ -19,11 +19,13 @@ from planner.agency import AgencyRuleSet
 from planner.audiences import Segment
 from planner.commitments import Commitment
 from planner.guidelines import GuidelineSet
+from planner.publishers import Publisher
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "fixtures" / "advertisers"
 AGENCIES = REPO_ROOT / "fixtures" / "agencies"
 CATALOG_FILE = REPO_ROOT / "fixtures" / "catalog" / "audiences.json"
+PUBLISHERS_FILE = REPO_ROOT / "fixtures" / "catalog" / "publishers.json"
 
 
 class ServiceUnavailable(RuntimeError):
@@ -51,6 +53,12 @@ class AgencyRulesStore(Protocol):
 class AudienceCatalog(Protocol):
     def segments(self) -> list[Segment]:
         """Every audience segment in the catalog."""
+        ...
+
+
+class PublisherCatalog(Protocol):
+    def publishers(self) -> list[Publisher]:
+        """Every publisher in the catalog."""
         ...
 
 
@@ -115,3 +123,16 @@ class FakeAgencyRules:
             return AgencyRuleSet.from_dict(json.loads(path.read_text()))
         except (ValueError, KeyError) as err:
             raise ServiceUnavailable(f"agency rules for {agency_id} could not be loaded: {err}") from err
+
+
+class FakePublisherCatalog:
+    def __init__(self, path: Path = PUBLISHERS_FILE, fail: bool = False):
+        self.path, self.fail = path, fail
+
+    def publishers(self) -> list[Publisher]:
+        if self.fail:
+            raise ServiceUnavailable("publisher catalog is down")
+        try:
+            return [Publisher.from_dict(r) for r in json.loads(self.path.read_text())["publishers"]]
+        except (OSError, ValueError, KeyError) as err:
+            raise ServiceUnavailable(f"publisher catalog could not be loaded: {err}") from err

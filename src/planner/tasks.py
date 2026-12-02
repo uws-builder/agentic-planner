@@ -37,6 +37,7 @@ TASKS: tuple[Task, ...] = (
     Task("resolve_flight_dates", "Resolve the flight dates", RESOLVE),
     Task("resolve_audience", "Resolve the audience in plain language", RESOLVE),
     Task("map_audience", "Map the audience to catalog segments", RESOLVE),
+    Task("map_publishers", "Map restricted publishers to catalog entries", RESOLVE),
     Task("identify_tiers", "Identify budget tiers or scenarios", RESOLVE),
     Task("compose_constraints", "Compose constraints", RESOLVE),
     Task("confirm_summary", "Confirm the summary with the user", CONFIRM),
