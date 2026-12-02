@@ -269,3 +269,80 @@ def test_real_mode_renders_with_a_blank_option_and_unlocked_inputs():
     assert not at.exception, at.exception
     assert "(blank: type your own)" in at.selectbox(key="case_name").options
     assert not at.text_area(key="chat_text").disabled
+
+
+# ---- audience segments (mapping step) ---------------------------------------
+
+MERIDIAN_DEFAULTS = {
+    "mer_adults_25_34", "mer_adults_35_44", "mer_adults_45_54", "mer_hikers_campers", "mer_adults_55_64",
+}
+
+
+def segments_widget(at: AppTest):
+    return at.multiselect(key="segments_choice")
+
+
+def test_verify_shows_the_mapped_segments_preselected():
+    at = build(fresh())
+    assert "Audience segments" in page_text(at)
+    assert set(segments_widget(at).value) == MERIDIAN_DEFAULTS
+    assert "adults 25-54 who hike" in page_text(at).lower()
+
+
+def test_only_allowed_providers_are_offered():
+    at = build(fresh())
+    options = segments_widget(at).options
+    assert options and all("Meridian Audience Data" in o for o in options)
+    assert not any("Halcyon" in o or "Brightline" in o for o in options)
+    assert "Only segments from Meridian Audience Data are offered" in page_text(at)
+
+
+def test_removing_every_segment_blocks_the_plan_until_one_is_picked():
+    at = build(fresh())
+    choose(at, "goal_metric", 0)
+    assert not at.button(key="create_plan").disabled
+    segments_widget(at).set_value([]).run()
+    assert at.button(key="create_plan").disabled
+    assert "Pick at least one audience segment" in page_text(at)
+    segments_widget(at).set_value(["mer_hikers_campers"]).run()
+    assert not at.button(key="create_plan").disabled
+
+
+def test_the_plan_screen_shows_exactly_the_confirmed_segments():
+    at = build(fresh())
+    segments_widget(at).set_value(["mer_hikers_campers", "mer_adults_25_34"]).run()
+    to_plan(at)
+    text = page_text(at)
+    assert "Audience segments" in text
+    assert "Hikers & Campers" in text and "Adults 25-34" in text
+    assert "Adults 55-64" not in text
+
+
+def test_the_segment_choice_survives_going_back_and_forward():
+    at = build(fresh())
+    segments_widget(at).set_value(["mer_hikers_campers"]).run()
+    to_plan(at)
+    click(at, "back_to_verify")
+    assert segments_widget(at).value == ["mer_hikers_campers"]
+
+
+def test_start_over_forgets_the_segment_choice():
+    at = build(fresh())
+    segments_widget(at).set_value(["mer_hikers_campers"]).run()
+    click(at, "start_over")
+    build(at)
+    assert set(segments_widget(at).value) == MERIDIAN_DEFAULTS
+
+
+def test_a_down_catalog_warns_but_the_plan_still_goes_ahead(monkeypatch):
+    from planner.services import FakeAudienceCatalog, ServiceUnavailable
+
+    def down(self):
+        raise ServiceUnavailable("catalog is down")
+
+    monkeypatch.setattr(FakeAudienceCatalog, "segments", down)
+    at = build(fresh())
+    assert "couldn't match your audience to our catalog" in page_text(at)
+    assert not at.multiselect  # nothing to pick from
+    to_plan(at)
+    assert "Your draft media plan" in page_text(at)

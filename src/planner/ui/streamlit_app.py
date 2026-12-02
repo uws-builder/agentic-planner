@@ -25,18 +25,19 @@ from typing import Any
 import streamlit as st
 import streamlit.components.v1 as components
 
+from planner.audiences import Segment, map_audience, visible_segments
 from planner.cases import Case, discover_case_dirs, load_case
 from planner.commitments import active_in, timeframe_dates
 from planner.config import load_env
 from planner.context import build_context
-from planner.demo import DEMO_CASES, demo_response
+from planner.demo import DEMO_CASES, canned_mapping, demo_response
 from planner.model import AnthropicClient, ModelCallError, ScriptedClient
 from planner.names import norm_name
 from planner.plan import PlanError, build_dummy_plan, plan_table_markdown, summary_rows
 from planner.resolve import options_for, resolve
 from planner.rules import BLOCKER, INFO, WARNING, Constraints, compose_constraints, validate_plan
 from planner.schema import FIELDS, SCHEMA_VERSION
-from planner.services import FakeCommitments, FakeGuidelines
+from planner.services import FakeAudienceCatalog, FakeCommitments, FakeGuidelines
 from planner.summarize import (
     LABELS,
     NEEDS_INPUT,
@@ -76,7 +77,7 @@ CASES = load_cases()
 def reset_all() -> None:
     """Back to a clean screen 1 with nothing remembered."""
     for key in ("phase", "submitted", "run", "run_sig", "saved_choices", "saved_overrides",
-                "draft_chat", "pdf_choice", "error"):
+                "saved_segments", "draft_chat", "pdf_choice", "error"):
         st.session_state.pop(key, None)
     for key in [k for k in st.session_state if str(k).startswith("choice_")]:
         del st.session_state[key]
@@ -120,11 +121,13 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
     )
     timings["gather"] = time.perf_counter() - t
 
-    client = (
-        ScriptedClient([demo_response(sub["case_name"])])
-        if sub["mode"] == DEMO
-        else AnthropicClient()
-    )
+    if sub["mode"] == DEMO:
+        replies = [demo_response(sub["case_name"])]
+        if canned_mapping(sub["case_name"]) is not None:
+            replies.append(canned_mapping(sub["case_name"]))
+        client = ScriptedClient(replies)
+    else:
+        client = AnthropicClient()
     t = time.perf_counter()
     extraction = extract_intent(bundle, client)
     timings["extract"] = time.perf_counter() - t
@@ -136,8 +139,25 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
     reconciled = reconcile(extraction)
     timings["reconcile"] = time.perf_counter() - t
 
+    # Map the audience to catalog segments. Providers don't depend on the user's choices,
+    # so this can run now. If it fails the plan can still go ahead: unknown is a warning.
+    t = time.perf_counter()
+    allowed = compose_constraints(guidelines=bundle.guidelines).allowed_providers
+    mapping, visible, mapping_error = None, [], None
+    try:
+        catalog = FakeAudienceCatalog().segments()
+        visible = visible_segments(catalog, allowed)
+        mapping = map_audience(reconciled["target_audience"].value or [], catalog, allowed, client)
+    except Exception as err:  # noqa: BLE001 - any failure here is a warning, not a crash
+        mapping_error = f"{type(err).__name__}: {err}"
+    timings["map"] = time.perf_counter() - t
+
     usage = getattr(client, "last_usage", None)
     return {
+        "mapping": mapping,
+        "visible_segments": visible,
+        "allowed_providers": allowed,
+        "mapping_error": mapping_error,
         "bundle": bundle,
         "extraction": extraction,
         "problems": problems,
@@ -234,11 +254,14 @@ def debug_panel(run: dict[str, Any]) -> None:
     timings = run["timings"]
     st.caption(
         "Debug · gather {g:.0f} ms (deterministic) · extract {e:.2f} s (model){t} · "
-        "verify quotes {v:.0f} ms · reconcile {r:.0f} ms".format(
+        "verify quotes {v:.0f} ms · reconcile {r:.0f} ms · map audience {m:.2f} s".format(
             g=timings["gather"] * 1000, e=timings["extract"],
             t=f" · {run['tokens']}" if run["tokens"] else "",
-            v=timings["verify"] * 1000, r=timings["reconcile"] * 1000)
+            v=timings["verify"] * 1000, r=timings["reconcile"] * 1000, m=timings["map"])
     )
+    if run["mapping"] is not None and run["mapping"].rejected:
+        st.caption("Audience ids the harness rejected: " + "; ".join(
+            f"{r.segment_id} ({r.reason})" for r in run["mapping"].rejected))
     bundle = run["bundle"]
     guidelines = bundle.guidelines
     st.caption(
@@ -332,6 +355,7 @@ def screen_input() -> None:
         else:
             st.session_state.pop("run", None)
             st.session_state["saved_choices"] = {}
+            st.session_state.pop("saved_segments", None)
             st.session_state["phase"] = "thinking"
         st.rerun()
 
@@ -417,6 +441,50 @@ def render_rules(run: dict[str, Any], resolved) -> Constraints:
     return final
 
 
+def chosen_segments(run: dict[str, Any]) -> list[Segment]:
+    """The audience segments the user has confirmed (or the mapping's picks if untouched)."""
+    options = {s.id: s for s in run["visible_segments"]}
+    saved = st.session_state.get("saved_segments")
+    if saved is None:
+        saved = run["mapping"].segment_ids() if run["mapping"] is not None else []
+    return [options[i] for i in saved if i in options]
+
+
+def render_audience(run: dict[str, Any], descriptions: list[str]) -> bool:
+    """The 'Audience segments' card: what each description maps to in our catalog, with
+    the segments editable. Returns True when the choice is complete enough to plan."""
+    if not descriptions:
+        return True  # nothing was said about the audience, so there is nothing to confirm
+    st.markdown("**Audience segments**")
+    if run["mapping_error"] or run["mapping"] is None:
+        st.warning("I couldn't match your audience to our catalog, so I haven't picked segments. "
+                   "The plan will go ahead without them; please check the audience yourself.")
+        return True
+    mapping = run["mapping"]
+    options = {s.id: s for s in run["visible_segments"]}
+    with st.container(border=True):
+        for desc in descriptions:
+            picks = [s for s in mapping.selections if s.description == desc]
+            st.markdown(f"“{desc}”")
+            if picks:
+                st.caption(picks[0].rationale)
+            else:
+                st.caption("⚠️ Nothing in the catalog fit this one. Add segments below if you know one.")
+        saved = st.session_state.get("saved_segments")
+        default = [i for i in (saved if saved is not None else mapping.segment_ids()) if i in options]
+        picked = st.multiselect(
+            "Segments to use", list(options), default=default, key="segments_choice",
+            format_func=lambda i: f"{options[i].name} · {options[i].provider}",
+        )
+        st.session_state["saved_segments"] = picked
+        if run["allowed_providers"] is not None:
+            st.caption("Only segments from " + ", ".join(run["allowed_providers"])
+                       + " are offered, per brand guidelines.")
+    if not picked:
+        st.caption("Pick at least one audience segment to continue.")
+    return bool(picked)
+
+
 def screen_verify(run: dict[str, Any]) -> None:
     sub = st.session_state["submitted"]
     reconciled = run["reconciled"]
@@ -438,12 +506,13 @@ def screen_verify(run: dict[str, Any]) -> None:
     choices = render_cards(reconciled, st.session_state["saved_choices"])
     st.session_state["saved_choices"] = choices
     resolved = resolve(reconciled, choices)
+    audience_ready = render_audience(run, reconciled["target_audience"].value or [])
     constraints = render_rules(run, resolved)
 
     back_col, create_col, _ = st.columns([1, 2, 2])
     back_col.button("← Back", key="back_to_input", on_click=go, args=("input",))
     create_col.button("Create media plan", type="primary", key="create_plan",
-                      disabled=not resolved.ready or bool(constraints.blockers),
+                      disabled=not resolved.ready or bool(constraints.blockers) or not audience_ready,
                       on_click=go, args=("plan",))
     if not resolved.ready:
         st.caption("Waiting on: " + ", ".join(LABELS[f] for f in resolved.pending))
@@ -485,6 +554,9 @@ def screen_plan(run: dict[str, Any]) -> None:
         st.markdown("**What I'm planning for**")
         with st.container(border=True):
             rows = summary_rows(resolved.values)
+            segments = chosen_segments(run)
+            if segments:
+                rows.append(("Audience segments", ", ".join(f"{s.name} ({s.provider})" for s in segments)))
             left_col, right_col = st.columns(2)
             for i, (label, text) in enumerate(rows):
                 (left_col if i < (len(rows) + 1) // 2 else right_col).markdown(
@@ -501,7 +573,8 @@ def screen_plan(run: dict[str, Any]) -> None:
             "your inventory, pricing and an optimizer."
         )
         with st.expander("What the plan step received"):
-            st.json(resolved.to_dict(), expanded=2)
+            st.json({**resolved.to_dict(), "audience_segments": [s.id for s in chosen_segments(run)]},
+                    expanded=2)
 
     back_col, restart_col, _ = st.columns([1, 1, 2])
     back_col.button("← Back", key="back_to_verify", on_click=go, args=("verify",))
