@@ -242,6 +242,18 @@ def _constraint_checks(case: Case, reconciled: Reconciled) -> list[Check]:
                 ", ".join(short),
             )
         )
+        off = [
+            line.publisher for line in plan.lines
+            if abs(line.impressions * line.cpm / 1000 - line.budget) > 0.01 * max(line.budget, 1)
+        ]
+        checks.append(
+            Check(
+                "compose_constraints",
+                "every line's budget equals its impressions times CPM",
+                not off and abs(plan.total_impressions * plan.blended_cpm / 1000 - plan.total_budget) < 1,
+                ", ".join(off),
+            )
+        )
         checks.append(
             Check(
                 "compose_constraints",

@@ -104,3 +104,51 @@ def test_summary_rows_show_gathered_details_and_mark_gaps():
     assert rows["Timeframe"] == "2027-03-01 to 2027-08-22"
     assert rows["Target audience"] == "not stated"
     assert "Vortex Stream" in rows["Restricted publishers"]
+
+
+# ---- impressions and CPM ------------------------------------------------------
+
+
+def sample_plan(budget=1_000_000):
+    return build_dummy_plan({"budget_usd": budget})
+
+
+@pytest.mark.parametrize("budget", [1_000_000, 250_000, 40_000])
+def test_every_lines_budget_is_its_impressions_times_cpm(budget):
+    for line in sample_plan(budget).lines:
+        assert line.cpm > 0
+        assert line.impressions * line.cpm / 1000 == pytest.approx(line.budget)
+
+
+def test_total_impressions_is_the_sum_and_the_blended_cpm_is_budget_over_impressions():
+    plan = sample_plan()
+    assert plan.total_impressions == pytest.approx(sum(l.impressions for l in plan.lines))
+    assert plan.blended_cpm == pytest.approx(plan.total_budget / plan.total_impressions * 1000)
+    cpms = [l.cpm for l in plan.lines]
+    assert min(cpms) <= plan.blended_cpm <= max(cpms)  # a weighted average can't leave the range
+
+
+def test_the_table_shows_cpm_and_impressions_for_every_line_and_the_total():
+    from planner.plan import plan_table_markdown
+
+    plan = sample_plan()
+    header, rule, *body = plan_table_markdown(plan).splitlines()
+    assert "| CPM | Impressions |" in header
+    assert len({row.count("|") for row in [header, rule, *body]}) == 1  # same columns in every row
+    first = next(r for r in body if plan.lines[0].publisher in r)
+    assert f"${plan.lines[0].cpm:,.2f}" in first
+    total = body[-1]
+    assert "**Total**" in total and "(blended)" in total and f"${plan.blended_cpm:,.2f}" in total
+
+
+def test_a_commitment_floor_does_not_change_a_lines_cpm():
+    from planner.commitments import Commitment
+    from planner.rules import compose_constraints
+
+    cm = Commitment.from_dict({"id": "c", "publisher": "Arena Live", "deal_type": "PG", "remaining_usd": 400_000,
+                               "start": "2027-03-01", "end": "2027-08-22"})
+    c = compose_constraints(guidelines=None, commitments=[cm])
+    plan = build_dummy_plan({"budget_usd": 1_000_000}, constraints=c, commitments=c.commitments)
+    base = {l.publisher: l.cpm for l in sample_plan().lines}
+    assert all(l.cpm == base[l.publisher] for l in plan.lines)
+    assert next(l for l in plan.lines if l.publisher == "Arena Live").impressions == pytest.approx(400_000 / 34.0 * 1000)

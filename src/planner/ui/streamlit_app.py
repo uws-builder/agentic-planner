@@ -49,7 +49,13 @@ from planner.summarize import (
 )
 
 load_env()
-st.set_page_config(page_title="Agentic Media Planner", page_icon="📺", layout="centered")
+# The plan table has nine columns, so the Plan screen uses the full page width; the other
+# screens stay narrow so the text reads comfortably.
+st.set_page_config(
+    page_title="Agentic Media Planner",
+    page_icon="📺",
+    layout="wide" if st.session_state.get("phase") == "plan" else "centered",
+)
 
 DEMO, REAL = "Demo (canned response)", "Real model"
 BLANK = "(blank: type your own)"

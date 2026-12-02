@@ -59,8 +59,9 @@ Verify screen.
 ## What works today
 
 - Three-screen Streamlit UI: **Input** (chat + RFP) → **Verify** (summary, conflicts, audience
-  segments, budget options, rules) → **Plan** (budget per publisher, buying model, reach,
-  frequency, totals; one plan per budget option when several are offered).
+  segments, budget options, rules) → **Plan** (per publisher: buying model, budget, CPM,
+  impressions, reach and frequency, plus totals with a blended CPM; one plan per budget option
+  when several are offered).
 - Context assembly from a chat message, a PDF, and fake services that serve commitments,
   brand guidelines, agency rules and an audience catalog, with fault injection for failures.
 - Structured extraction using the Anthropic Messages API, with a separate small call for

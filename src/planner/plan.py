@@ -69,6 +69,7 @@ class PlanLine:
     impressions: float
     reach: float  # unique households
     frequency: float
+    cpm: float = 0.0  # dollars per thousand impressions; budget = impressions x cpm / 1000
     buying_model: str = "Guaranteed"  # every line is labeled Guaranteed for now
     committed: float = 0.0  # existing commitment dollars this line must at least cover
     deal_types: tuple[str, ...] = ()  # the deal types of those commitments (PG, DIO)
@@ -83,6 +84,11 @@ class Plan:
     blended_frequency: float
     excluded: tuple[str, ...]
     unplaced: tuple[str, ...] = ()  # commitment publishers we have no catalog entry for
+
+    @property
+    def blended_cpm(self) -> float:
+        """Total budget per thousand impressions across every line."""
+        return self.total_budget / self.total_impressions * 1000
 
     def unplaced_keys(self) -> set[str]:
         return {_norm(n) for n in self.unplaced}
@@ -174,6 +180,7 @@ def build_dummy_plan(
                 impressions=impressions,
                 reach=impressions / entry.frequency,
                 frequency=entry.frequency,
+                cpm=entry.cpm,
                 committed=floor.amount if floor else 0.0,
                 deal_types=floor.deal_types if floor else (),
             )
@@ -203,6 +210,14 @@ def households(count: float) -> str:
     return f"{count / 1_000_000:.2f}M" if count >= 1_000_000 else f"{count / 1000:.0f}K"
 
 
+def impressions_text(count: float) -> str:
+    return f"{count / 1_000_000:.2f}M" if count >= 1_000_000 else f"{count / 1000:.0f}K"
+
+
+def cpm_text(cpm: float) -> str:
+    return f"${cpm:,.2f}"
+
+
 def buying_model_text(line: PlanLine) -> str:
     if line.committed:
         return f"{line.buying_model} ({'/'.join(line.deal_types)}, {money(line.committed)} committed)"
@@ -210,15 +225,18 @@ def buying_model_text(line: PlanLine) -> str:
 
 
 def plan_table_markdown(plan: Plan) -> str:
-    rows = ["| Publisher | Type | Buying model | Budget | Share | Unique reach (HH) | Avg frequency |",
-            "| --- | --- | --- | ---: | ---: | ---: | ---: |"]
+    rows = ["| Publisher | Type | Buying model | Budget | CPM | Impressions | Share | "
+            "Unique reach (HH) | Avg frequency |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for line in plan.lines:
         rows.append(
             f"| {line.publisher} | {line.kind} | {buying_model_text(line)} | {money(line.budget)} | "
+            f"{cpm_text(line.cpm)} | {impressions_text(line.impressions)} | "
             f"{line.share:.0%} | {households(line.reach)} | {line.frequency:.1f}x |"
         )
     rows.append(
-        f"| **Total** | | | **{money(plan.total_budget)}** | **100%** | "
+        f"| **Total** | | | **{money(plan.total_budget)}** | **{cpm_text(plan.blended_cpm)}** (blended) | "
+        f"**{impressions_text(plan.total_impressions)}** | **100%** | "
         f"**{households(plan.total_reach)}** (deduplicated) | **{plan.blended_frequency:.1f}x** |"
     )
     return "\n".join(rows)
