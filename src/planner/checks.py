@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from planner.audiences import AudienceMapping, map_audience
 from planner.cases import Case
 from planner.commitments import active_in, timeframe_dates
 from planner.context import (
@@ -24,10 +25,12 @@ from planner.evals import expected_needs_input, score
 from planner.model import ModelClient
 from planner.names import norm_name
 from planner.plan import PlanError, build_dummy_plan
-from planner.rules import compose_constraints, validate_plan
+from planner.rules import Constraints, compose_constraints, validate_plan
 from planner.schema import Extraction
+from planner.services import AudienceCatalog, FakeAudienceCatalog
 from planner.summarize import (
     LABELS,
+    Reconciled,
     NEEDS_INPUT,
     check_quotes,
     extract_intent,
@@ -92,8 +95,11 @@ def gather_checks(case: Case) -> list[Check]:
     return checks
 
 
-def checks_for(case: Case, extraction: Extraction) -> list[Check]:
-    """All deterministic checks for a case, given what the model extracted."""
+def checks_for(
+    case: Case, extraction: Extraction, mapping: AudienceMapping | None = None
+) -> list[Check]:
+    """All deterministic checks for a case, given what the model extracted (and, when the
+    mapping step ran, what it mapped the audience to)."""
     reconciled = reconcile(extraction)
     scores = score(reconciled, case.expected)
     checks = gather_checks(case)
@@ -125,20 +131,26 @@ def checks_for(case: Case, extraction: Extraction) -> list[Check]:
     for field, task in RESOLVE_FIELDS.items():
         checks.append(Check(task, f"{field} matches expected", scores[field]))
     checks += _constraint_checks(case, reconciled)
+    if mapping is not None:
+        checks += mapping_checks(case, mapping)
 
     # ---- confirm ----
     checks += _summary_checks(reconciled)
     return checks
 
 
-def _constraint_checks(case: Case, reconciled) -> list[Check]:
-    restricted = reconciled["restricted_publishers"].value or []
+def constraints_for_case(case: Case, reconciled: Reconciled) -> Constraints:
     start, end = timeframe_dates(reconciled["timeframe"].value)
-    constraints = compose_constraints(
+    return compose_constraints(
         guidelines=case.bundle.guidelines,
-        user_exclusions=restricted,
+        user_exclusions=reconciled["restricted_publishers"].value or [],
         commitments=active_in(case.bundle.commitments or [], start, end),
     )
+
+
+def _constraint_checks(case: Case, reconciled: Reconciled) -> list[Check]:
+    restricted = reconciled["restricted_publishers"].value or []
+    constraints = constraints_for_case(case, reconciled)
     enforced = constraints.enforced_names()
     checks = [
         Check(
@@ -203,16 +215,75 @@ def _summary_checks(reconciled) -> list[Check]:
     ]
 
 
-def run_case(case: Case, client: ModelClient) -> list[Check]:
-    """Extract with `client`, then run every check. A model failure is a failed check
-    on the extract task rather than a crash, so one bad case does not stop the run."""
+MIN_PRECISION = 0.5  # share of chosen segments that must be wanted
+
+
+def mapping_checks(case: Case, mapping: AudienceMapping) -> list[Check]:
+    """Score a mapping against the case's gold groups: each inner list is a set of
+    interchangeable segment ids (the same idea at different providers)."""
+    gold = case.expected.get("audience_segments")
+    chosen = mapping.segment_ids()
+    checks = [
+        Check(
+            "map_audience",
+            "every id exists in the catalog and its provider is allowed",
+            not mapping.rejected,
+            "; ".join(f"{r.segment_id} ({r.reason})" for r in mapping.rejected[:3]),
+        )
+    ]
+    if gold is None:
+        return checks
+    found = [g for g in gold if any(i in chosen for i in g)]
+    wanted_ids = {i for g in gold for i in g}
+    useful = [i for i in chosen if i in wanted_ids]
+    precision = len(useful) / len(chosen) if chosen else 0.0
+    missing = [g[0] for g in gold if g not in found]
+    checks.append(
+        Check(
+            "map_audience",
+            "finds every wanted segment (recall)",
+            len(found) == len(gold),
+            f"recall {len(found)}/{len(gold)}" + (f"; missing {', '.join(missing)}" if missing else ""),
+        )
+    )
+    checks.append(
+        Check(
+            "map_audience",
+            f"at least {MIN_PRECISION:.0%} of chosen segments are wanted (precision)",
+            precision >= MIN_PRECISION,
+            f"precision {precision:.0%}",
+        )
+    )
+    return checks
+
+
+def run_case(
+    case: Case, client: ModelClient, catalog: AudienceCatalog | None = None
+) -> list[Check]:
+    """Extract with `client`, map the audience when the case expects segments, then run
+    every check. A model failure is a failed check rather than a crash, so one bad case
+    does not stop the run."""
     try:
         extraction = extract_intent(case.bundle, client)
     except Exception as err:  # noqa: BLE001 - report any failure as a result
         return gather_checks(case) + [
             Check("extract_candidates", "the model call completed", False, f"{type(err).__name__}: {err}")
         ]
-    return checks_for(case, extraction)
+    mapping = None
+    extra: list[Check] = []
+    if "audience_segments" in case.expected:
+        reconciled = reconcile(extraction)
+        constraints = constraints_for_case(case, reconciled)
+        try:
+            mapping = map_audience(
+                reconciled["target_audience"].value or [],
+                (catalog or FakeAudienceCatalog()).segments(),
+                constraints.allowed_providers,
+                client,
+            )
+        except Exception as err:  # noqa: BLE001
+            extra.append(Check("map_audience", "the mapping step completed", False, f"{type(err).__name__}: {err}"))
+    return checks_for(case, extraction, mapping) + extra
 
 
 # ---- the grid --------------------------------------------------------------

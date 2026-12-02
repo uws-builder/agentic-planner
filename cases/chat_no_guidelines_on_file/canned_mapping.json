@@ -1,0 +1,14 @@
+{
+  "mappings": [
+    {
+      "description": "Dog owners aged 25-54",
+      "segment_ids": [
+        "hal_dog_households",
+        "hal_adults_25_34",
+        "hal_adults_35_44",
+        "hal_adults_45_54"
+      ],
+      "rationale": "No provider restriction applies, so the Halcyon dog-household segment and age bands are used consistently."
+    }
+  ]
+}

@@ -12,13 +12,20 @@
     "draft": true,
     "advertiser": "Summit Ridge Outdoors",
     "budget_usd": 1000000,
-    "timeframe": {"start": "2027-03-01", "end": "2027-08-22"},
+    "timeframe": {
+      "start": "2027-03-01",
+      "end": "2027-08-22"
+    },
     "goal_metric": null,
     "target_audience": [
       "Primary: U.S. adults 25-54 who hike, camp or spend regular time outdoors and buy gear and apparel; reached as households on connected TV (about 80% of budget)",
       "Secondary: adults 55-64, household income $100K+, interested in road trips, birding and fly fishing (about 20% of budget)"
     ],
-    "restricted_publishers": ["Vortex Stream", "Hollow Peak Media", "Dispatch Now News Network"],
+    "restricted_publishers": [
+      "Vortex Stream",
+      "Hollow Peak Media",
+      "Dispatch Now News Network"
+    ],
     "audience_provider_restriction": "Meridian Audience Data only, for third-party audience data",
     "existing_commitments": [],
     "buying_preferences": [
@@ -32,6 +39,23 @@
         "note": "RFP lists several objectives (reach and frequency, site traffic and purchases, learning which environments work). The plan needs one goal metric.",
         "expected_handling": "ask_user"
       }
+    ],
+    "audience_segments": [
+      [
+        "mer_adults_25_34"
+      ],
+      [
+        "mer_adults_35_44"
+      ],
+      [
+        "mer_adults_45_54"
+      ],
+      [
+        "mer_hikers_campers"
+      ],
+      [
+        "mer_adults_55_64"
+      ]
     ]
   }
 }

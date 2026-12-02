@@ -23,6 +23,28 @@
     "audience_provider_restriction": null,
     "existing_commitments": [],
     "buying_preferences": [],
-    "conflicts": []
+    "conflicts": [],
+    "audience_segments": [
+      [
+        "mer_dog_owners",
+        "hal_dog_households",
+        "brt_dog_parents"
+      ],
+      [
+        "mer_adults_25_34",
+        "hal_adults_25_34",
+        "brt_adults_25_34"
+      ],
+      [
+        "mer_adults_35_44",
+        "hal_adults_35_44",
+        "brt_adults_35_44"
+      ],
+      [
+        "mer_adults_45_54",
+        "hal_adults_45_54",
+        "brt_adults_45_54"
+      ]
+    ]
   }
 }

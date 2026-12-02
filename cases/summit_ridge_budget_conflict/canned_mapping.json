@@ -1,0 +1,21 @@
+{
+  "mappings": [
+    {
+      "description": "Primary: U.S. adults 25-54 who hike, camp or spend regular time outdoors",
+      "segment_ids": [
+        "mer_adults_25_34",
+        "mer_adults_35_44",
+        "mer_adults_45_54",
+        "mer_hikers_campers"
+      ],
+      "rationale": "Three Meridian age bands cover 25-54, and Hikers & Campers covers the outdoor interest."
+    },
+    {
+      "description": "Secondary: adults 55-64",
+      "segment_ids": [
+        "mer_adults_55_64"
+      ],
+      "rationale": "The 55-64 age band."
+    }
+  ]
+}

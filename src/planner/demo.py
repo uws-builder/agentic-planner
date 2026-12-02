@@ -23,6 +23,12 @@ def has_canned(case_name: str) -> bool:
     return case_name in DEMO_CASES or (CASES_DIR / case_name / "canned.json").is_file()
 
 
+def canned_mapping(case_name: str) -> dict[str, Any] | None:
+    """What a perfect model returns for the audience-mapping step, if the case has one."""
+    path = CASES_DIR / case_name / "canned_mapping.json"
+    return json.loads(path.read_text()) if path.is_file() else None
+
+
 def demo_response(case_name: str) -> dict[str, Any]:
     """What a perfect model returns for a case: built in for the two Summit Ridge cases,
     otherwise read from the case's own canned.json."""

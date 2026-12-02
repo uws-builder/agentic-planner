@@ -24,7 +24,7 @@ from planner.checks import (
     task_result,
     uncovered_tasks,
 )
-from planner.demo import demo_response, has_canned
+from planner.demo import canned_mapping, demo_response, has_canned
 from planner.model import ScriptedClient
 from planner.schema import parse_extraction
 from planner.tasks import PHASES_IN_ORDER, TASK_IDS, TASKS
@@ -74,9 +74,12 @@ def test_a_perfect_reply_passes_every_check(case):
 
 
 def test_uncovered_tasks_are_the_ones_not_built_yet():
-    cases = [load_case(CASES_DIR / name) for name in CANNED]
-    results = {c.name: results_for(c, demo_response(c.name)) for c in cases}
-    assert set(uncovered_tasks(results)) == {"load_agency_rules", "map_audience", "identify_tiers"}
+    results = {}
+    for name in CANNED:
+        case = load_case(CASES_DIR / name)
+        replies = [copy.deepcopy(demo_response(name)), copy.deepcopy(canned_mapping(name))]
+        results[name] = run_case(case, ScriptedClient(replies))
+    assert set(uncovered_tasks(results)) == {"load_agency_rules", "identify_tiers"}
 
 
 # ---- negative controls: one planted fault, the right task fails --------------
@@ -149,7 +152,7 @@ def test_the_runner_script_exits_zero_on_the_free_run():
         capture_output=True, text=True, cwd=ROOT,
     )
     assert out.returncode == 0, out.stdout + out.stderr
-    assert "Covered: 11 of 14 tasks." in out.stdout
+    assert "Covered: 12 of 14 tasks." in out.stdout
 
 
 # ---- the chat-only cases -----------------------------------------------------

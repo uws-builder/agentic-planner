@@ -17,7 +17,7 @@ import sys
 from planner.cases import discover_case_dirs, load_case
 from planner.checks import failures, format_grid, run_case
 from planner.config import load_env
-from planner.demo import demo_response, has_canned
+from planner.demo import canned_mapping, demo_response, has_canned
 from planner.model import AnthropicClient, ModelCallError, ScriptedClient
 
 
@@ -36,7 +36,11 @@ def main(argv: list[str]) -> int:
         print(f"model: {client.model}\n")
         client_for = lambda case: client  # noqa: E731
     else:
-        client_for = lambda case: ScriptedClient([copy.deepcopy(demo_response(case.name))])  # noqa: E731
+        def client_for(case):
+            replies = [demo_response(case.name)]
+            if canned_mapping(case.name) is not None:
+                replies.append(canned_mapping(case.name))
+            return ScriptedClient(copy.deepcopy(replies))
 
     results = {}
     skipped = []

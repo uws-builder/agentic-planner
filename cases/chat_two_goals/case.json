@@ -30,6 +30,17 @@
         "note": "The chat asks for both reach and online purchases; the plan needs one metric.",
         "expected_handling": "ask_user"
       }
+    ],
+    "audience_segments": [
+      [
+        "mer_adults_25_34"
+      ],
+      [
+        "mer_adults_35_44"
+      ],
+      [
+        "mer_hikers_campers"
+      ]
     ]
   }
 }

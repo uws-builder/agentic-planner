@@ -25,6 +25,17 @@
     "audience_provider_restriction": null,
     "existing_commitments": [],
     "buying_preferences": [],
-    "conflicts": []
+    "conflicts": [],
+    "audience_segments": [
+      [
+        "mer_adults_25_34"
+      ],
+      [
+        "mer_adults_35_44"
+      ],
+      [
+        "mer_hikers_campers"
+      ]
+    ]
   }
 }

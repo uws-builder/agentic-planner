@@ -15,11 +15,13 @@ import json
 from pathlib import Path
 from typing import Protocol
 
+from planner.audiences import Segment
 from planner.commitments import Commitment
 from planner.guidelines import GuidelineSet
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "fixtures" / "advertisers"
+CATALOG_FILE = REPO_ROOT / "fixtures" / "catalog" / "audiences.json"
 
 
 class ServiceUnavailable(RuntimeError):
@@ -35,6 +37,12 @@ class CommitmentsService(Protocol):
 class GuidelineStore(Protocol):
     def get(self, advertiser_id: str) -> GuidelineSet | None:
         """The advertiser's compiled guidelines, or None if none are on file."""
+        ...
+
+
+class AudienceCatalog(Protocol):
+    def segments(self) -> list[Segment]:
+        """Every audience segment in the catalog."""
         ...
 
 
@@ -70,3 +78,16 @@ class FakeGuidelines:
             return GuidelineSet.from_dict(json.loads(rules_path.read_text()), raw_text)
         except (ValueError, KeyError) as err:
             raise ServiceUnavailable(f"guidelines for {advertiser_id} could not be loaded: {err}") from err
+
+
+class FakeAudienceCatalog:
+    def __init__(self, path: Path = CATALOG_FILE, fail: bool = False):
+        self.path, self.fail = path, fail
+
+    def segments(self) -> list[Segment]:
+        if self.fail:
+            raise ServiceUnavailable("audience catalog is down")
+        try:
+            return [Segment.from_dict(r) for r in json.loads(self.path.read_text())["segments"]]
+        except (OSError, ValueError, KeyError) as err:
+            raise ServiceUnavailable(f"audience catalog could not be loaded: {err}") from err

@@ -1,0 +1,557 @@
+{
+ "draft": true,
+ "note": "Fake audience taxonomy for evals. Providers name the same idea differently on purpose.",
+ "providers": [
+  "Meridian Audience Data",
+  "Halcyon Data",
+  "Brightline Insights"
+ ],
+ "segments": [
+  {
+   "id": "mer_adults_18_24",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Age > Adults 18-24",
+   "name": "Adults 18-24",
+   "description": "Adults aged 18-24"
+  },
+  {
+   "id": "mer_adults_25_34",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Age > Adults 25-34",
+   "name": "Adults 25-34",
+   "description": "Adults aged 25-34"
+  },
+  {
+   "id": "mer_adults_35_44",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Age > Adults 35-44",
+   "name": "Adults 35-44",
+   "description": "Adults aged 35-44"
+  },
+  {
+   "id": "mer_adults_45_54",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Age > Adults 45-54",
+   "name": "Adults 45-54",
+   "description": "Adults aged 45-54"
+  },
+  {
+   "id": "mer_adults_55_64",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Age > Adults 55-64",
+   "name": "Adults 55-64",
+   "description": "Adults aged 55-64"
+  },
+  {
+   "id": "mer_adults_65",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Age > Adults 65+",
+   "name": "Adults 65+",
+   "description": "Adults aged 65+"
+  },
+  {
+   "id": "mer_household_income_under_50k",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Household Income > Household Income Under $50K",
+   "name": "Household Income Under $50K",
+   "description": "Households with income Under $50K"
+  },
+  {
+   "id": "mer_household_income_50k_100k",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Household Income > Household Income $50K-$100K",
+   "name": "Household Income $50K-$100K",
+   "description": "Households with income $50K-$100K"
+  },
+  {
+   "id": "mer_household_income_100k",
+   "provider": "Meridian Audience Data",
+   "path": "Demographics > Household Income > Household Income $100K+",
+   "name": "Household Income $100K+",
+   "description": "Households with income $100K+"
+  },
+  {
+   "id": "mer_hikers_campers",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Outdoor & Recreation > Hikers & Campers",
+   "name": "Hikers & Campers",
+   "description": "People who hike, camp or spend regular time outdoors"
+  },
+  {
+   "id": "mer_fly_fishing_enthusiasts",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Outdoor & Recreation > Fly Fishing Enthusiasts",
+   "name": "Fly Fishing Enthusiasts",
+   "description": "People who fly fish"
+  },
+  {
+   "id": "mer_birdwatchers",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Outdoor & Recreation > Birdwatchers",
+   "name": "Birdwatchers",
+   "description": "People who watch birds as a hobby"
+  },
+  {
+   "id": "mer_road_trip_travelers",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Travel > Road Trip Travelers",
+   "name": "Road Trip Travelers",
+   "description": "People who take road trips"
+  },
+  {
+   "id": "mer_international_travelers",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Travel > International Travelers",
+   "name": "International Travelers",
+   "description": "People who travel abroad often"
+  },
+  {
+   "id": "mer_runners",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Sports & Fitness > Runners",
+   "name": "Runners",
+   "description": "People who run regularly"
+  },
+  {
+   "id": "mer_cyclists",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Sports & Fitness > Cyclists",
+   "name": "Cyclists",
+   "description": "People who cycle regularly"
+  },
+  {
+   "id": "mer_golfers",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Sports & Fitness > Golfers",
+   "name": "Golfers",
+   "description": "People who play golf"
+  },
+  {
+   "id": "mer_cat_owners",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Pets > Cat Owners",
+   "name": "Cat Owners",
+   "description": "Households with a cat"
+  },
+  {
+   "id": "mer_dog_owners",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Pets > Dog Owners",
+   "name": "Dog Owners",
+   "description": "Households with a dog"
+  },
+  {
+   "id": "mer_console_gamers",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Gaming > Console Gamers",
+   "name": "Console Gamers",
+   "description": "People who play video games"
+  },
+  {
+   "id": "mer_home_cooks",
+   "provider": "Meridian Audience Data",
+   "path": "Interests > Home & Food > Home Cooks",
+   "name": "Home Cooks",
+   "description": "People who cook at home often"
+  },
+  {
+   "id": "mer_parents_of_young_children",
+   "provider": "Meridian Audience Data",
+   "path": "Life Stage > Family > Parents of Young Children",
+   "name": "Parents of Young Children",
+   "description": "Households with children under 6"
+  },
+  {
+   "id": "mer_new_vehicle_intenders",
+   "provider": "Meridian Audience Data",
+   "path": "Auto > Intenders > New Vehicle Intenders",
+   "name": "New Vehicle Intenders",
+   "description": "People planning to buy a vehicle soon"
+  },
+  {
+   "id": "mer_outdoor_gear_apparel_shoppers",
+   "provider": "Meridian Audience Data",
+   "path": "Purchase Behavior > Retail > Outdoor Gear & Apparel Shoppers",
+   "name": "Outdoor Gear & Apparel Shoppers",
+   "description": "Recent buyers of outdoor gear and apparel"
+  },
+  {
+   "id": "mer_sporting_goods_shoppers",
+   "provider": "Meridian Audience Data",
+   "path": "Purchase Behavior > Retail > Sporting Goods Shoppers",
+   "name": "Sporting Goods Shoppers",
+   "description": "Recent buyers of sporting goods"
+  },
+  {
+   "id": "mer_pet_supply_shoppers",
+   "provider": "Meridian Audience Data",
+   "path": "Purchase Behavior > Retail > Pet Supply Shoppers",
+   "name": "Pet Supply Shoppers",
+   "description": "Recent buyers of pet supplies"
+  },
+  {
+   "id": "hal_adults_18_24",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Age > Adults 18-24",
+   "name": "Adults 18-24",
+   "description": "Adults aged 18-24"
+  },
+  {
+   "id": "hal_adults_25_34",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Age > Adults 25-34",
+   "name": "Adults 25-34",
+   "description": "Adults aged 25-34"
+  },
+  {
+   "id": "hal_adults_35_44",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Age > Adults 35-44",
+   "name": "Adults 35-44",
+   "description": "Adults aged 35-44"
+  },
+  {
+   "id": "hal_adults_45_54",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Age > Adults 45-54",
+   "name": "Adults 45-54",
+   "description": "Adults aged 45-54"
+  },
+  {
+   "id": "hal_adults_55_64",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Age > Adults 55-64",
+   "name": "Adults 55-64",
+   "description": "Adults aged 55-64"
+  },
+  {
+   "id": "hal_adults_65",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Age > Adults 65+",
+   "name": "Adults 65+",
+   "description": "Adults aged 65+"
+  },
+  {
+   "id": "hal_household_income_under_50k",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Household Income > Household Income Under $50K",
+   "name": "Household Income Under $50K",
+   "description": "Households with income Under $50K"
+  },
+  {
+   "id": "hal_household_income_50k_100k",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Household Income > Household Income $50K-$100K",
+   "name": "Household Income $50K-$100K",
+   "description": "Households with income $50K-$100K"
+  },
+  {
+   "id": "hal_household_income_100k",
+   "provider": "Halcyon Data",
+   "path": "Demographics > Household Income > Household Income $100K+",
+   "name": "Household Income $100K+",
+   "description": "Households with income $100K+"
+  },
+  {
+   "id": "hal_outdoor_enthusiasts_hiking_and_camping",
+   "provider": "Halcyon Data",
+   "path": "Interests > Outdoor & Recreation > Outdoor Enthusiasts: Hiking and Camping",
+   "name": "Outdoor Enthusiasts: Hiking and Camping",
+   "description": "People who hike, camp or spend regular time outdoors"
+  },
+  {
+   "id": "hal_anglers_fly_fishing",
+   "provider": "Halcyon Data",
+   "path": "Interests > Outdoor & Recreation > Anglers: Fly Fishing",
+   "name": "Anglers: Fly Fishing",
+   "description": "People who fly fish"
+  },
+  {
+   "id": "hal_bird_watching_hobbyists",
+   "provider": "Halcyon Data",
+   "path": "Interests > Outdoor & Recreation > Bird Watching Hobbyists",
+   "name": "Bird Watching Hobbyists",
+   "description": "People who watch birds as a hobby"
+  },
+  {
+   "id": "hal_domestic_road_trippers",
+   "provider": "Halcyon Data",
+   "path": "Interests > Travel > Domestic Road Trippers",
+   "name": "Domestic Road Trippers",
+   "description": "People who take road trips"
+  },
+  {
+   "id": "hal_frequent_international_flyers",
+   "provider": "Halcyon Data",
+   "path": "Interests > Travel > Frequent International Flyers",
+   "name": "Frequent International Flyers",
+   "description": "People who travel abroad often"
+  },
+  {
+   "id": "hal_distance_runners",
+   "provider": "Halcyon Data",
+   "path": "Interests > Sports & Fitness > Distance Runners",
+   "name": "Distance Runners",
+   "description": "People who run regularly"
+  },
+  {
+   "id": "hal_road_and_mountain_cyclists",
+   "provider": "Halcyon Data",
+   "path": "Interests > Sports & Fitness > Road and Mountain Cyclists",
+   "name": "Road and Mountain Cyclists",
+   "description": "People who cycle regularly"
+  },
+  {
+   "id": "hal_avid_golfers",
+   "provider": "Halcyon Data",
+   "path": "Interests > Sports & Fitness > Avid Golfers",
+   "name": "Avid Golfers",
+   "description": "People who play golf"
+  },
+  {
+   "id": "hal_cat_households",
+   "provider": "Halcyon Data",
+   "path": "Interests > Pets > Cat Households",
+   "name": "Cat Households",
+   "description": "Households with a cat"
+  },
+  {
+   "id": "hal_dog_households",
+   "provider": "Halcyon Data",
+   "path": "Interests > Pets > Dog Households",
+   "name": "Dog Households",
+   "description": "Households with a dog"
+  },
+  {
+   "id": "hal_video_game_players",
+   "provider": "Halcyon Data",
+   "path": "Interests > Gaming > Video Game Players",
+   "name": "Video Game Players",
+   "description": "People who play video games"
+  },
+  {
+   "id": "hal_cooking_enthusiasts",
+   "provider": "Halcyon Data",
+   "path": "Interests > Home & Food > Cooking Enthusiasts",
+   "name": "Cooking Enthusiasts",
+   "description": "People who cook at home often"
+  },
+  {
+   "id": "hal_households_with_kids_under_6",
+   "provider": "Halcyon Data",
+   "path": "Life Stage > Family > Households with Kids Under 6",
+   "name": "Households with Kids Under 6",
+   "description": "Households with children under 6"
+  },
+  {
+   "id": "hal_in_market_auto_buyers",
+   "provider": "Halcyon Data",
+   "path": "Auto > Intenders > In-Market Auto Buyers",
+   "name": "In-Market Auto Buyers",
+   "description": "People planning to buy a vehicle soon"
+  },
+  {
+   "id": "hal_outdoor_equipment_buyers",
+   "provider": "Halcyon Data",
+   "path": "Purchase Behavior > Retail > Outdoor Equipment Buyers",
+   "name": "Outdoor Equipment Buyers",
+   "description": "Recent buyers of outdoor gear and apparel"
+  },
+  {
+   "id": "hal_sports_equipment_buyers",
+   "provider": "Halcyon Data",
+   "path": "Purchase Behavior > Retail > Sports Equipment Buyers",
+   "name": "Sports Equipment Buyers",
+   "description": "Recent buyers of sporting goods"
+  },
+  {
+   "id": "hal_pet_product_buyers",
+   "provider": "Halcyon Data",
+   "path": "Purchase Behavior > Retail > Pet Product Buyers",
+   "name": "Pet Product Buyers",
+   "description": "Recent buyers of pet supplies"
+  },
+  {
+   "id": "brt_adults_18_24",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Age > Adults 18-24",
+   "name": "Adults 18-24",
+   "description": "Adults aged 18-24"
+  },
+  {
+   "id": "brt_adults_25_34",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Age > Adults 25-34",
+   "name": "Adults 25-34",
+   "description": "Adults aged 25-34"
+  },
+  {
+   "id": "brt_adults_35_44",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Age > Adults 35-44",
+   "name": "Adults 35-44",
+   "description": "Adults aged 35-44"
+  },
+  {
+   "id": "brt_adults_45_54",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Age > Adults 45-54",
+   "name": "Adults 45-54",
+   "description": "Adults aged 45-54"
+  },
+  {
+   "id": "brt_adults_55_64",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Age > Adults 55-64",
+   "name": "Adults 55-64",
+   "description": "Adults aged 55-64"
+  },
+  {
+   "id": "brt_adults_65",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Age > Adults 65+",
+   "name": "Adults 65+",
+   "description": "Adults aged 65+"
+  },
+  {
+   "id": "brt_household_income_under_50k",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Household Income > Household Income Under $50K",
+   "name": "Household Income Under $50K",
+   "description": "Households with income Under $50K"
+  },
+  {
+   "id": "brt_household_income_50k_100k",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Household Income > Household Income $50K-$100K",
+   "name": "Household Income $50K-$100K",
+   "description": "Households with income $50K-$100K"
+  },
+  {
+   "id": "brt_household_income_100k",
+   "provider": "Brightline Insights",
+   "path": "Demographics > Household Income > Household Income $100K+",
+   "name": "Household Income $100K+",
+   "description": "Households with income $100K+"
+  },
+  {
+   "id": "brt_camping_hiking_fans",
+   "provider": "Brightline Insights",
+   "path": "Interests > Outdoor & Recreation > Camping & Hiking Fans",
+   "name": "Camping & Hiking Fans",
+   "description": "People who hike, camp or spend regular time outdoors"
+  },
+  {
+   "id": "brt_fly_fishers",
+   "provider": "Brightline Insights",
+   "path": "Interests > Outdoor & Recreation > Fly Fishers",
+   "name": "Fly Fishers",
+   "description": "People who fly fish"
+  },
+  {
+   "id": "brt_birding_enthusiasts",
+   "provider": "Brightline Insights",
+   "path": "Interests > Outdoor & Recreation > Birding Enthusiasts",
+   "name": "Birding Enthusiasts",
+   "description": "People who watch birds as a hobby"
+  },
+  {
+   "id": "brt_road_trip_planners",
+   "provider": "Brightline Insights",
+   "path": "Interests > Travel > Road Trip Planners",
+   "name": "Road Trip Planners",
+   "description": "People who take road trips"
+  },
+  {
+   "id": "brt_globetrotters",
+   "provider": "Brightline Insights",
+   "path": "Interests > Travel > Globetrotters",
+   "name": "Globetrotters",
+   "description": "People who travel abroad often"
+  },
+  {
+   "id": "brt_running_enthusiasts",
+   "provider": "Brightline Insights",
+   "path": "Interests > Sports & Fitness > Running Enthusiasts",
+   "name": "Running Enthusiasts",
+   "description": "People who run regularly"
+  },
+  {
+   "id": "brt_cycling_fans",
+   "provider": "Brightline Insights",
+   "path": "Interests > Sports & Fitness > Cycling Fans",
+   "name": "Cycling Fans",
+   "description": "People who cycle regularly"
+  },
+  {
+   "id": "brt_golf_enthusiasts",
+   "provider": "Brightline Insights",
+   "path": "Interests > Sports & Fitness > Golf Enthusiasts",
+   "name": "Golf Enthusiasts",
+   "description": "People who play golf"
+  },
+  {
+   "id": "brt_cat_parents",
+   "provider": "Brightline Insights",
+   "path": "Interests > Pets > Cat Parents",
+   "name": "Cat Parents",
+   "description": "Households with a cat"
+  },
+  {
+   "id": "brt_dog_parents",
+   "provider": "Brightline Insights",
+   "path": "Interests > Pets > Dog Parents",
+   "name": "Dog Parents",
+   "description": "Households with a dog"
+  },
+  {
+   "id": "brt_gamers",
+   "provider": "Brightline Insights",
+   "path": "Interests > Gaming > Gamers",
+   "name": "Gamers",
+   "description": "People who play video games"
+  },
+  {
+   "id": "brt_foodies_at_home",
+   "provider": "Brightline Insights",
+   "path": "Interests > Home & Food > Foodies at Home",
+   "name": "Foodies at Home",
+   "description": "People who cook at home often"
+  },
+  {
+   "id": "brt_young_family_households",
+   "provider": "Brightline Insights",
+   "path": "Life Stage > Family > Young Family Households",
+   "name": "Young Family Households",
+   "description": "Households with children under 6"
+  },
+  {
+   "id": "brt_car_shoppers",
+   "provider": "Brightline Insights",
+   "path": "Auto > Intenders > Car Shoppers",
+   "name": "Car Shoppers",
+   "description": "People planning to buy a vehicle soon"
+  },
+  {
+   "id": "brt_outdoor_apparel_purchasers",
+   "provider": "Brightline Insights",
+   "path": "Purchase Behavior > Retail > Outdoor Apparel Purchasers",
+   "name": "Outdoor Apparel Purchasers",
+   "description": "Recent buyers of outdoor gear and apparel"
+  },
+  {
+   "id": "brt_sporting_goods_purchasers",
+   "provider": "Brightline Insights",
+   "path": "Purchase Behavior > Retail > Sporting Goods Purchasers",
+   "name": "Sporting Goods Purchasers",
+   "description": "Recent buyers of sporting goods"
+  },
+  {
+   "id": "brt_pet_store_purchasers",
+   "provider": "Brightline Insights",
+   "path": "Purchase Behavior > Retail > Pet Store Purchasers",
+   "name": "Pet Store Purchasers",
+   "description": "Recent buyers of pet supplies"
+  }
+ ]
+}
