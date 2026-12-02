@@ -8,5 +8,13 @@ watched, so edits show up without restarting the server.
 """
 
 import runpy
+import sys
+from pathlib import Path
+
+# Hosts that only install requirements.txt (Streamlit Community Cloud, Codespaces) never run
+# `pip install -e .`, so make the package under src/ importable from here.
+SRC = str(Path(__file__).resolve().parent / "src")
+if SRC not in sys.path:
+    sys.path.insert(0, SRC)
 
 runpy.run_module("planner.ui.streamlit_app", run_name="__main__")

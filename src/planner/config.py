@@ -11,7 +11,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 def load_env(path: Path | None = None) -> list[str]:
     """Load KEY=VALUE lines from .env into os.environ without overriding anything
     already set. Returns the names that were loaded (never the values)."""
-    path = path or REPO_ROOT / ".env"
+    # PLANNER_ENV_FILE points somewhere else, or at nothing: a host or a test can use it to make
+    # sure no key is picked up from a .env that happens to be lying around.
+    path = path or Path(os.environ.get("PLANNER_ENV_FILE") or REPO_ROOT / ".env")
     if not path.is_file():
         return []
     loaded = []

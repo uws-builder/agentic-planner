@@ -77,6 +77,11 @@ st.set_page_config(
 )
 
 DEMO, REAL = "Demo (canned response)", "Real model"
+# The real model is only offered when an API key is configured, and never when the copy is
+# marked demo-only (PLANNER_DEMO_ONLY=1, which hosted demos set). A hosted copy has no key,
+# so it can only replay saved replies; it can never spend anyone's key.
+DEMO_ONLY = os.environ.get("PLANNER_DEMO_ONLY", "").strip().lower() in ("1", "true", "yes")
+REAL_AVAILABLE = not DEMO_ONLY and bool(os.environ.get("ANTHROPIC_API_KEY"))
 BLANK = "(blank: type your own)"
 DEFAULT_ADVERTISER = {
     "advertiser_id": "adv_summit_ridge",
@@ -222,7 +227,13 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
 
 with st.sidebar:
     st.header("Setup")
-    mode = st.radio("Model", [DEMO, REAL], key="mode", on_change=reset_all)
+    mode = st.radio("Model", [DEMO, REAL] if REAL_AVAILABLE else [DEMO], key="mode", on_change=reset_all)
+    if not REAL_AVAILABLE:
+        st.caption(
+            "Demo only: this copy replays saved replies and never calls a model."
+            if DEMO_ONLY
+            else "Real model is off. Add `ANTHROPIC_API_KEY` to `.env` to turn it on."
+        )
     names = demo_names() if mode == DEMO else list(CASES) + [BLANK]
     if st.session_state["case_name"] not in names:
         st.session_state["case_name"] = names[0]

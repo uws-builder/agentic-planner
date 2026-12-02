@@ -264,7 +264,8 @@ def test_start_over_clears_everything_and_returns_to_screen_1():
 # ---- real mode (rendered only) ---------------------------------------------
 
 
-def test_real_mode_renders_with_a_blank_option_and_unlocked_inputs():
+def test_real_mode_renders_with_a_blank_option_and_unlocked_inputs(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key-render-only")  # real mode needs a key to be offered
     at = fresh()
     at.radio(key="mode").set_value("Real model").run()
     assert not at.exception, at.exception
