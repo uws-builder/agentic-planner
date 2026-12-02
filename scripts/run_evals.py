@@ -11,14 +11,13 @@ measures the model. Exit status is 1 if any check fails.
 
 from __future__ import annotations
 
-import copy
 import sys
 
 from planner.cases import discover_case_dirs, load_case
 from planner.checks import failures, format_grid, run_case
 from planner.config import load_env
-from planner.demo import canned_mapping, demo_response, has_canned
-from planner.model import AnthropicClient, ModelCallError, ScriptedClient
+from planner.demo import has_canned, scripted_client
+from planner.model import AnthropicClient, ModelCallError
 
 
 def main(argv: list[str]) -> int:
@@ -37,10 +36,7 @@ def main(argv: list[str]) -> int:
         client_for = lambda case: client  # noqa: E731
     else:
         def client_for(case):
-            replies = [demo_response(case.name)]
-            if canned_mapping(case.name) is not None:
-                replies.append(canned_mapping(case.name))
-            return ScriptedClient(copy.deepcopy(replies))
+            return scripted_client(case.name)
 
     results = {}
     skipped = []

@@ -43,9 +43,14 @@ class ScriptedClient:
 
     responses: list[dict[str, Any]]
     calls: list[dict[str, Any]] = field(default_factory=list)
+    # Replies chosen by the name of the requested output instead of by order. By default the
+    # tier extraction finds no tiers, so scripts written before it existed keep working.
+    by_output: dict[str, dict[str, Any]] = field(default_factory=lambda: {"tier_extraction": {"tiers": []}})
 
     def call_json(self, system: str, user: str, spec: OutputSpec) -> dict[str, Any]:
         self.calls.append({"system": system, "user": user, "output": spec.name})
+        if spec.name in self.by_output:
+            return json.loads(json.dumps(self.by_output[spec.name]))
         if not self.responses:
             raise ModelCallError("ScriptedClient has no responses left")
         return self.responses.pop(0)

@@ -15,20 +15,26 @@
   "budget_tiers": [
     {
       "source": "chat",
-      "value": [
-        {
-          "label": "Lower",
-          "budget_usd": 400000
-        },
-        {
-          "label": "Middle",
-          "budget_usd": 600000
-        },
-        {
-          "label": "Higher",
-          "budget_usd": 800000
-        }
-      ],
+      "value": {
+        "label": "Lower",
+        "budget_usd": 400000.0
+      },
+      "quote": "three options: $400,000, $600,000 and $800,000"
+    },
+    {
+      "source": "chat",
+      "value": {
+        "label": "Middle",
+        "budget_usd": 600000.0
+      },
+      "quote": "three options: $400,000, $600,000 and $800,000"
+    },
+    {
+      "source": "chat",
+      "value": {
+        "label": "Higher",
+        "budget_usd": 800000.0
+      },
       "quote": "three options: $400,000, $600,000 and $800,000"
     }
   ],

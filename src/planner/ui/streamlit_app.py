@@ -30,8 +30,8 @@ from planner.cases import Case, discover_case_dirs, load_case
 from planner.commitments import active_in, floors_for, timeframe_dates
 from planner.config import load_env
 from planner.context import build_context
-from planner.demo import DEMO_CASES, canned_mapping, demo_response, has_canned
-from planner.model import AnthropicClient, ModelCallError, ScriptedClient
+from planner.demo import DEMO_CASES, has_canned, scripted_client
+from planner.model import AnthropicClient, ModelCallError
 from planner.names import norm_name
 from planner.plan import PlanError, build_dummy_plan, plan_table_markdown, summary_rows
 from planner.resolve import options_for, resolve
@@ -132,10 +132,7 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
     timings["gather"] = time.perf_counter() - t
 
     if sub["mode"] == DEMO:
-        replies = [demo_response(sub["case_name"])]
-        if canned_mapping(sub["case_name"]) is not None:
-            replies.append(canned_mapping(sub["case_name"]))
-        client = ScriptedClient(replies)
+        client = scripted_client(sub["case_name"])
     else:
         client = AnthropicClient()
     t = time.perf_counter()

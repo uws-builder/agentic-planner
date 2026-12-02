@@ -18,6 +18,7 @@ from typing import Any
 
 from planner.context import ContextBundle
 from planner.model import ModelClient, OutputSpec
+from planner.tiers import extract_tiers
 from planner.schema import (
     FIELDS,
     OUTPUT_DESCRIPTION,
@@ -40,8 +41,8 @@ statement, even when two sources disagree. Do not resolve disagreements.
 - Only report what a source actually states. If no source mentions a field, \
 return an empty list for it. Never guess or fill gaps.
 - Budget is the single total budget, a plain number in US dollars. If a source offers \
-several alternative budgets or scenarios to plan side by side, report them as budget_tiers \
-(a short label and an amount each) and do not report them as the budget.
+several alternative budgets or scenarios to plan side by side, do not report them as the \
+budget: they are handled separately.
 - Budget is a plain number in US dollars. Dates are ISO (YYYY-MM-DD) and need a \
 full start and end; if a source gives only a rough period without dates, leave \
 timeframe empty and mention it in the note of another field only if relevant.
@@ -62,7 +63,9 @@ def extract_intent(bundle: ContextBundle, client: ModelClient) -> Extraction:
     raw = client.call_json(
         system=SYSTEM_PROMPT, user=bundle.to_prompt_text(), spec=extraction_output()
     )
-    return parse_extraction(raw)
+    extraction = parse_extraction(raw)
+    extraction["budget_tiers"] = extract_tiers(bundle, client)  # its own small call
+    return extraction
 
 
 # ---- quote check -----------------------------------------------------------
@@ -146,7 +149,7 @@ def reconcile(extraction: Extraction) -> Reconciled:
             merged: list[str] = []
             seen = set()
             for c in candidates:
-                for item in c.value:
+                for item in (c.value if isinstance(c.value, list) else [c.value]):
                     if _key(item) not in seen:
                         seen.add(_key(item))
                         merged.append(item)

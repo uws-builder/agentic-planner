@@ -20,18 +20,15 @@ SOURCES = ("chat", "pdf", "advertiser_record")
 _STR = {"type": "string"}
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
 _DATE = {"type": "string", "description": "ISO date, YYYY-MM-DD"}
-_TIERS = {
-    "type": "array",
-    "items": {
-        "type": "object",
-        "properties": {
-            "label": {"type": "string", "description": "Short name for the option, as the source calls it."},
-            "budget_usd": {"type": "number", "description": "Total budget for this option, in US dollars."},
-        },
-        "required": ["label", "budget_usd"],
-        "additionalProperties": False,
-    },
+# A budget tier is {"label", "budget_usd"}. It is extracted in a separate model call (see
+# planner.tiers), so it is not part of the main output schema below.
+_TIER = {
+    "type": "object",
+    "properties": {"label": {"type": "string"}, "budget_usd": {"type": "number"}},
+    "required": ["label", "budget_usd"],
+    "additionalProperties": False,
 }
+SEPARATE_CALL = ("budget_tiers",)  # fields the main extraction call leaves to another call
 
 
 @dataclass(frozen=True)
@@ -71,9 +68,8 @@ FIELDS: dict[str, FieldSpec] = {
     ),
     "budget_tiers": FieldSpec(
         "list",
-        _TIERS,
-        "Alternative total budgets or scenarios the user wants planned side by side (for example "
-        "'show me options at $400K, $600K and $800K'). Leave empty when a single budget is stated.",
+        _TIER,
+        "Alternative total budgets or scenarios planned side by side. Extracted by its own call.",
     ),
     "restricted_publishers": FieldSpec(
         "list", _STR_LIST, "Publishers the advertiser will not run on."
@@ -145,8 +141,9 @@ def output_schema() -> dict[str, Any]:
                 },
             }
             for name, spec in FIELDS.items()
+            if name not in SEPARATE_CALL
         },
-        "required": list(FIELDS),
+        "required": [f for f in FIELDS if f not in SEPARATE_CALL],
         "additionalProperties": False,
     }
 
@@ -158,13 +155,12 @@ def _check_value(field: str, value: Any) -> None:
     elif field == "timeframe":
         ok = isinstance(value, dict) and {"start", "end"} <= value.keys()
     elif field == "budget_tiers":
-        ok = isinstance(value, list) and all(
-            isinstance(t, dict)
-            and set(t) == {"label", "budget_usd"}
-            and isinstance(t["label"], str) and t["label"].strip()
-            and isinstance(t["budget_usd"], (int, float)) and not isinstance(t["budget_usd"], bool)
-            and t["budget_usd"] > 0
-            for t in value
+        ok = (
+            isinstance(value, dict)
+            and set(value) == {"label", "budget_usd"}
+            and isinstance(value["label"], str) and bool(value["label"].strip())
+            and isinstance(value["budget_usd"], (int, float)) and not isinstance(value["budget_usd"], bool)
+            and value["budget_usd"] > 0
         )
     elif spec.kind == "list":
         ok = isinstance(value, list) and all(isinstance(v, str) for v in value)

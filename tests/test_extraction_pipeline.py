@@ -42,13 +42,15 @@ def run(case: Case, response: dict):
 
 
 def test_perfect_model_passes_every_check(case: Case):
-    client, extraction = run(case, gold_response(case.name))
+    from planner.demo import scripted_client
+
+    client = scripted_client(case.name)
+    extraction = extract_intent(case.bundle, client)
     assert check_quotes(extraction, case.bundle) == []
     results = score(reconcile(extraction), case.expected)
     assert all(results.values()), {k: v for k, v in results.items() if not v}
-    assert len(client.calls) == 1
+    assert [c["output"] for c in client.calls] == ["intent_extraction", "tier_extraction"]
     assert "## Source: user chat message" in client.calls[0]["user"]
-    assert client.calls[0]["output"] == "intent_extraction"
 
 
 def test_needs_input_matches_expected_and_surfaces_in_summary(summit_case: Case):

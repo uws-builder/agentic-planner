@@ -100,3 +100,25 @@ def demo_response(case_name: str) -> dict[str, Any]:
             }
         ],
     }
+
+
+def scripted_client(case_name: str):
+    """A ScriptedClient that answers every model call a case makes: the extraction, the
+    tier extraction (derived from the extraction's budget_tiers, if any) and the audience
+    mapping (if the case has one)."""
+    import copy
+
+    from planner.model import ScriptedClient
+
+    extraction = copy.deepcopy(demo_response(case_name))
+    tiers = extraction.pop("budget_tiers", [])
+    replies = [extraction]
+    mapping = canned_mapping(case_name)
+    if mapping is not None:
+        replies.append(copy.deepcopy(mapping))
+    return ScriptedClient(
+        replies,
+        by_output={"tier_extraction": {"tiers": [
+            {"source": c["source"], "label": c["value"]["label"],
+             "budget_usd": c["value"]["budget_usd"], "quote": c["quote"]} for c in tiers]}},
+    )

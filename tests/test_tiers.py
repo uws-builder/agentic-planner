@@ -38,30 +38,45 @@ def failed(checks: list[Check]) -> set[tuple[str, str]]:
 
 
 def tier_reply(*tiers) -> dict:
+    """A full extraction whose budget_tiers are the given (label, amount) pairs."""
     r = demo_response(CASE)
-    r["budget_tiers"][0]["value"] = [{"label": l, "budget_usd": a} for l, a in tiers]
+    quote = r["budget_tiers"][0]["quote"]
+    r["budget_tiers"] = [{"source": "chat", "quote": quote, "value": {"label": l, "budget_usd": a}}
+                         for l, a in tiers]
     return r
 
 
 @pytest.mark.parametrize("bad", [
-    [{"label": "", "budget_usd": 1}],
-    [{"label": "x", "budget_usd": 0}],
-    [{"label": "x", "budget_usd": "a lot"}],
-    [{"label": "x"}],
-    [{"label": "x", "budget_usd": 5, "extra": 1}],
-    "400000",
+    {"label": "", "budget_usd": 1},
+    {"label": "x", "budget_usd": 0},
+    {"label": "x", "budget_usd": "a lot"},
+    {"label": "x"},
+    {"label": "x", "budget_usd": 5, "extra": 1},
+    [{"label": "x", "budget_usd": 5}],  # one tier per candidate, not a list
+    "Lower | 400000",
 ])
-def test_the_schema_rejects_malformed_tiers(bad):
+def test_the_extraction_schema_rejects_malformed_tiers(bad):
     r = demo_response(CASE)
     r["budget_tiers"][0]["value"] = bad
     with pytest.raises(SchemaError):
         parse_extraction(r)
 
 
+def test_the_main_model_schema_leaves_tiers_to_their_own_call():
+    """The API rejects the whole request when the schema is too big ("compiled grammar too
+    large"), and a tenth field in this schema tipped it over. A live run found that, which
+    scripted tests can't. This pins the fix: tiers are not in the main output schema."""
+    from planner.schema import FIELDS, output_schema
+
+    props = output_schema()["properties"]
+    assert "budget_tiers" not in props and len(props) == len(FIELDS) - 1 == 9
+    assert "budget_tiers" not in output_schema()["required"]
+
+
 def test_tiers_merge_across_sources_and_dedupe_by_content():
     r = demo_response(CASE)
     r["budget_tiers"].append({"source": "advertiser_record", "quote": "q",
-                              "value": [{"label": "LOWER", "budget_usd": 400000}]})
+                              "value": {"label": "LOWER", "budget_usd": 400000}})
     value = reconcile(parse_extraction(r))["budget_tiers"].value
     assert len(value) == 3  # the repeated tier (different casing) is not counted twice
 
@@ -105,7 +120,7 @@ def test_tiers_where_none_were_offered_fail_on_a_single_budget_case():
     case = load_case(CASES_DIR / "chat_only_complete")
     r = demo_response("chat_only_complete")
     r["budget_tiers"] = [{"source": "chat", "quote": "$600,000",
-                          "value": [{"label": "Only", "budget_usd": 600000}]}]
+                          "value": {"label": "Only", "budget_usd": 600000}}]
     checks = checks_for(case, parse_extraction(r))
     assert ("identify_tiers", "tier amounts match expected (none invented, none missed)") in failed(checks)
 
@@ -191,3 +206,94 @@ def test_no_budget_and_no_tiers_blocks_the_plan_with_an_explanation():
 def test_a_single_budget_case_shows_no_tier_picker():
     at = open_case("chat_only_complete")
     assert "Budget options" not in text(at)
+
+
+# ---- the separate tier call -----------------------------------------------------
+
+
+def tier_client(tiers: list[dict], extraction: dict | None = None):
+    from planner.model import ScriptedClient
+
+    return ScriptedClient([extraction or demo_response("chat_only_complete")],
+                          by_output={"tier_extraction": {"tiers": tiers}})
+
+
+def test_extract_intent_makes_a_second_call_for_tiers_and_merges_the_result():
+    from planner.summarize import extract_intent
+
+    case = load_case(CASES_DIR / CASE)
+    tiers = [{"source": "chat", "label": "Lower", "budget_usd": 400000, "quote": "$400,000"},
+             {"source": "chat", "label": "Higher", "budget_usd": 800000, "quote": "$800,000"}]
+    client = tier_client(tiers)
+    extraction = extract_intent(case.bundle, client)
+    assert [c["output"] for c in client.calls] == ["intent_extraction", "tier_extraction"]
+    assert [c.value for c in extraction["budget_tiers"]] == [
+        {"label": "Lower", "budget_usd": 400000}, {"label": "Higher", "budget_usd": 800000}]
+    assert extraction["budget_tiers"][0].quote == "$400,000" and extraction["budget_tiers"][0].source == "chat"
+
+
+def test_the_tier_call_reads_the_same_labeled_sources():
+    from planner.summarize import extract_intent
+
+    case = load_case(CASES_DIR / CASE)
+    client = tier_client([])
+    extract_intent(case.bundle, client)
+    assert client.calls[1]["user"] == client.calls[0]["user"] == case.bundle.to_prompt_text()
+    assert "NOT a tier" in client.calls[1]["system"]
+
+
+def test_no_tiers_is_an_empty_list_not_an_error():
+    from planner.summarize import extract_intent
+
+    case = load_case(CASES_DIR / "chat_only_complete")
+    assert extract_intent(case.bundle, tier_client([]))["budget_tiers"] == []
+
+
+@pytest.mark.parametrize("bad", [
+    {"source": "email", "label": "x", "budget_usd": 5, "quote": "q"},
+    {"source": "chat", "label": " ", "budget_usd": 5, "quote": "q"},
+    {"source": "chat", "label": "x", "budget_usd": 0, "quote": "q"},
+    {"source": "chat", "label": "x", "budget_usd": True, "quote": "q"},
+    {"source": "chat", "label": "x", "budget_usd": 5, "quote": ""},
+    {"source": "chat", "label": "x", "budget_usd": 5},
+])
+def test_a_malformed_tier_reply_is_a_schema_error(bad):
+    from planner.summarize import extract_intent
+
+    case = load_case(CASES_DIR / CASE)
+    with pytest.raises(SchemaError):
+        extract_intent(case.bundle, tier_client([bad]))
+
+
+def test_a_fabricated_tier_quote_is_caught_by_the_quote_check():
+    from planner.summarize import check_quotes, extract_intent
+
+    case = load_case(CASES_DIR / CASE)
+    client = tier_client([{"source": "chat", "label": "Top", "budget_usd": 1_000_000,
+                           "quote": "a million dollar option nobody mentioned"}])
+    problems = check_quotes(extract_intent(case.bundle, client), case.bundle)
+    assert [(p.field, p.reason) for p in problems] == [("budget_tiers", "quote not found in source")]
+
+
+def test_a_failing_tier_call_is_an_error_not_silently_no_tiers():
+    from planner.model import ModelCallError, ScriptedClient
+    from planner.summarize import extract_intent
+
+    class TierCallDown(ScriptedClient):
+        def call_json(self, system, user, spec):
+            if spec.name == "tier_extraction":
+                raise ModelCallError("tier call failed")
+            return super().call_json(system, user, spec)
+
+    case = load_case(CASES_DIR / CASE)
+    with pytest.raises(ModelCallError):
+        extract_intent(case.bundle, TierCallDown([demo_response("chat_only_complete")]))
+
+
+def test_the_scripted_helper_answers_the_tier_call_from_the_cases_tiers():
+    from planner.demo import scripted_client
+    from planner.summarize import extract_intent
+
+    case = load_case(CASES_DIR / CASE)
+    extraction = extract_intent(case.bundle, scripted_client(CASE))
+    assert [c.value["budget_usd"] for c in extraction["budget_tiers"]] == [400000, 600000, 800000]
