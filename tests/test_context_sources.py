@@ -218,7 +218,10 @@ def test_structured_sources_are_not_in_the_extraction_prompt_yet():
 # ---- cases ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("case_dir", discover_case_dirs(), ids=lambda d: d.name)
+SUMMIT_DIRS = [d for d in discover_case_dirs() if d.name.startswith("summit_ridge")]
+
+
+@pytest.mark.parametrize("case_dir", SUMMIT_DIRS, ids=lambda d: d.name)
 def test_example_cases_load_their_advertisers_structured_context(case_dir):
     case = load_case(case_dir)
     assert len(case.bundle.commitments) == 3

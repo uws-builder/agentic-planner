@@ -1,0 +1,35 @@
+{
+  "description": "No RFP. The chat names two goals, so the goal is ambiguous and the user must pick one.",
+  "chat": "Plan for Summit Ridge Outdoors, $500,000, June 1 to August 15, 2027. We want to build reach and also drive online purchases. Target adults 25-44 who camp and hike.",
+  "advertiser": {
+    "advertiser_id": "adv_summit_ridge",
+    "name": "Summit Ridge Outdoors",
+    "category": "Outdoor retail",
+    "website": "summitridgeoutdoors.example"
+  },
+  "expected": {
+    "draft": true,
+    "advertiser": "Summit Ridge Outdoors",
+    "budget_usd": 500000,
+    "timeframe": {
+      "start": "2027-06-01",
+      "end": "2027-08-15"
+    },
+    "goal_metric": null,
+    "target_audience": [
+      "Adults 25-44 who camp and hike"
+    ],
+    "restricted_publishers": [],
+    "audience_provider_restriction": null,
+    "existing_commitments": [],
+    "buying_preferences": [],
+    "conflicts": [
+      {
+        "field": "goal_metric",
+        "kind": "ambiguous",
+        "note": "The chat asks for both reach and online purchases; the plan needs one metric.",
+        "expected_handling": "ask_user"
+      }
+    ]
+  }
+}

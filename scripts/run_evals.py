@@ -17,7 +17,7 @@ import sys
 from planner.cases import discover_case_dirs, load_case
 from planner.checks import failures, format_grid, run_case
 from planner.config import load_env
-from planner.demo import DEMO_CASES, demo_response
+from planner.demo import demo_response, has_canned
 from planner.model import AnthropicClient, ModelCallError, ScriptedClient
 
 
@@ -43,7 +43,7 @@ def main(argv: list[str]) -> int:
     for case_dir in discover_case_dirs():
         if names and case_dir.name not in names:
             continue
-        if not live and case_dir.name not in DEMO_CASES:
+        if not live and not has_canned(case_dir.name):
             skipped.append(case_dir.name)
             continue
         case = load_case(case_dir)

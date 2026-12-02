@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from planner.cases import Case, load_case, CASES_DIR
+from planner.cases import CASES_DIR, Case, discover_case_dirs, load_case
 from planner.checks import (
     Check,
     checks_for,
@@ -24,7 +24,7 @@ from planner.checks import (
     task_result,
     uncovered_tasks,
 )
-from planner.demo import DEMO_CASES, demo_response
+from planner.demo import demo_response, has_canned
 from planner.model import ScriptedClient
 from planner.schema import parse_extraction
 from planner.tasks import PHASES_IN_ORDER, TASK_IDS, TASKS
@@ -32,7 +32,10 @@ from planner.tasks import PHASES_IN_ORDER, TASK_IDS, TASKS
 ROOT = Path(__file__).resolve().parent.parent
 
 
-@pytest.fixture(params=DEMO_CASES)
+CANNED = [d.name for d in discover_case_dirs() if has_canned(d.name)]
+
+
+@pytest.fixture(params=CANNED)
 def case(request) -> Case:
     return load_case(CASES_DIR / request.param)
 
@@ -70,8 +73,9 @@ def test_a_perfect_reply_passes_every_check(case):
     assert checks and all(c.passed for c in checks), [c for c in checks if not c.passed]
 
 
-def test_uncovered_tasks_are_the_ones_not_built_yet(case):
-    results = {case.name: results_for(case, demo_response(case.name))}
+def test_uncovered_tasks_are_the_ones_not_built_yet():
+    cases = [load_case(CASES_DIR / name) for name in CANNED]
+    results = {c.name: results_for(c, demo_response(c.name)) for c in cases}
     assert set(uncovered_tasks(results)) == {"load_agency_rules", "map_audience", "identify_tiers"}
 
 
@@ -146,3 +150,29 @@ def test_the_runner_script_exits_zero_on_the_free_run():
     )
     assert out.returncode == 0, out.stdout + out.stderr
     assert "Covered: 11 of 14 tasks." in out.stdout
+
+
+# ---- the chat-only cases -----------------------------------------------------
+
+
+def test_a_missing_budget_is_reported_missing_not_guessed():
+    case = load_case(CASES_DIR / "chat_missing_budget")
+    assert case.bundle.pdf is None
+    guessed = demo_response(case.name)
+    guessed["budget_usd"] = [{"source": "chat", "value": 500000, "quote": "Plan for Summit Ridge Outdoors"}]
+    assert "resolve_budget" in failed_tasks(results_for(case, guessed))
+
+
+def test_two_goals_in_chat_must_be_ambiguous_not_picked():
+    case = load_case(CASES_DIR / "chat_two_goals")
+    picked = demo_response(case.name)
+    picked["goal_metric"] = picked["goal_metric"][1:]  # the model chose one for the user
+    failed = failed_tasks(results_for(case, picked))
+    assert {"resolve_goal", "reconcile_candidates"} <= failed
+
+
+def test_no_guidelines_on_file_is_a_warning_not_a_block():
+    case = load_case(CASES_DIR / "chat_no_guidelines_on_file")
+    assert case.bundle.guidelines is None and case.bundle.warnings
+    checks = results_for(case, demo_response(case.name))
+    assert all(c.passed for c in checks if c.task in ("load_guidelines", "compose_constraints"))

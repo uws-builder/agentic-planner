@@ -50,7 +50,8 @@ def test_cases_exist():
 
 def test_case_loads_with_all_sources(case: Case):
     assert case.bundle.chat_text.strip()
-    assert case.bundle.pdf is not None and len(case.bundle.pdf.pages) > 0
+    if case.bundle.pdf is not None:  # chat-only cases have no PDF
+        assert len(case.bundle.pdf.pages) > 0
     assert case.bundle.advertiser is not None
 
 
@@ -72,7 +73,7 @@ def test_expected_values_are_grounded_in_sources(case: Case):
 
 def test_conflict_values_appear_in_their_sources(case: Case):
     chat = norm(case.bundle.chat_text)
-    pdf = norm(case.bundle.pdf.text)
+    pdf = norm(case.bundle.pdf.text) if case.bundle.pdf is not None else ""
     sources = {"chat": chat, "pdf": pdf}
     for conflict in case.expected["conflicts"]:
         for source, value in conflict.get("values", {}).items():
@@ -84,7 +85,7 @@ def test_conflict_values_appear_in_their_sources(case: Case):
 def test_prompt_text_labels_every_source(case: Case):
     text = case.bundle.to_prompt_text()
     assert "## Source: user chat message" in text
-    assert "## Source: uploaded PDF" in text
+    assert ("## Source: uploaded PDF" in text) == (case.bundle.pdf is not None)
     assert "## Source: advertiser record" in text
 
 

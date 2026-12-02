@@ -1,0 +1,51 @@
+{
+  "advertiser": [
+    {
+      "source": "chat",
+      "value": "Northwind Pet Supply",
+      "quote": "Northwind Pet Supply"
+    },
+    {
+      "source": "advertiser_record",
+      "value": "Northwind Pet Supply",
+      "quote": "Northwind Pet Supply"
+    }
+  ],
+  "budget_usd": [
+    {
+      "source": "chat",
+      "value": 250000,
+      "quote": "$250,000"
+    }
+  ],
+  "timeframe": [
+    {
+      "source": "chat",
+      "value": {
+        "start": "2027-09-01",
+        "end": "2027-10-31"
+      },
+      "quote": "September 1 to October 31, 2027"
+    }
+  ],
+  "goal_metric": [
+    {
+      "source": "chat",
+      "value": "store visits",
+      "quote": "Goal is store visits"
+    }
+  ],
+  "target_audience": [
+    {
+      "source": "chat",
+      "value": [
+        "Dog owners aged 25-54"
+      ],
+      "quote": "dog owners aged 25-54"
+    }
+  ],
+  "restricted_publishers": [],
+  "audience_provider_restriction": [],
+  "existing_commitments": [],
+  "buying_preferences": []
+}

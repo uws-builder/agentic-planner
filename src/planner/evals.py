@@ -40,7 +40,9 @@ def score(reconciled: Reconciled, expected: dict[str, Any]) -> dict[str, bool]:
         if field in wanted:
             results[field] = r.status == wanted[field]
         elif field in EXACT:
-            if field == "restricted_publishers":
+            if want is None:  # nobody states it: it must be reported as missing, not guessed
+                results[field] = r.status == "missing"
+            elif field == "restricted_publishers":
                 results[field] = _key(r.value or []) == _key(want)
             else:
                 results[field] = r.status == "settled" and _key(r.value) == _key(want)

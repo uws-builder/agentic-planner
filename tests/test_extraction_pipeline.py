@@ -9,7 +9,7 @@ import copy
 import pytest
 
 from planner.cases import Case, discover_case_dirs, load_case
-from planner.demo import PUBLISHERS, demo_response as gold_response
+from planner.demo import DEMO_CASES, PUBLISHERS, demo_response as gold_response
 from planner.evals import expected_needs_input, score
 from planner.model import ScriptedClient
 from planner.schema import Candidate, SchemaError, parse_extraction
@@ -29,6 +29,12 @@ def case(request) -> Case:
     return load_case(request.param)
 
 
+@pytest.fixture(params=DEMO_CASES)
+def summit_case(request) -> Case:
+    """The two Summit Ridge cases, for tests that depend on their specific content."""
+    return load_case(next(d for d in CASE_DIRS if d.name == request.param))
+
+
 def run(case: Case, response: dict):
     client = ScriptedClient([copy.deepcopy(response)])
     extraction = extract_intent(case.bundle, client)
@@ -45,10 +51,10 @@ def test_perfect_model_passes_every_check(case: Case):
     assert client.calls[0]["output"] == "intent_extraction"
 
 
-def test_needs_input_matches_expected_and_surfaces_in_summary(case: Case):
-    _, extraction = run(case, gold_response(case.name))
+def test_needs_input_matches_expected_and_surfaces_in_summary(summit_case: Case):
+    _, extraction = run(summit_case, gold_response(summit_case.name))
     reconciled = reconcile(extraction)
-    wanted = expected_needs_input(case.expected)
+    wanted = expected_needs_input(summit_case.expected)
     assert needs_input(reconciled) == wanted
     summary = render_summary(reconciled)
     assert summary.count("NEEDS YOUR INPUT") == len(wanted)
@@ -60,8 +66,8 @@ def test_needs_input_matches_expected_and_surfaces_in_summary(case: Case):
         assert "Budget: $1,000,000 (from chat, pdf)" in summary
 
 
-def test_list_fields_merge_across_sources(case: Case):
-    _, extraction = run(case, gold_response(case.name))
+def test_list_fields_merge_across_sources(summit_case: Case):
+    _, extraction = run(summit_case, gold_response(summit_case.name))
     reconciled = reconcile(extraction)
     assert reconciled["restricted_publishers"].value == PUBLISHERS
     audience = reconciled["target_audience"]
@@ -105,11 +111,11 @@ def test_missing_field_is_reported_not_invented(case: Case):
     assert "Existing commitments: not stated" in render_summary(reconcile(extraction))
 
 
-def test_fabricated_quote_is_flagged(case: Case):
-    response = gold_response(case.name)
+def test_fabricated_quote_is_flagged(summit_case: Case):
+    response = gold_response(summit_case.name)
     response["budget_usd"][0]["quote"] = "a budget of two million dollars"
-    _, extraction = run(case, response)
-    problems = check_quotes(extraction, case.bundle)
+    _, extraction = run(summit_case, response)
+    problems = check_quotes(extraction, summit_case.bundle)
     assert [(p.field, p.source) for p in problems] == [("budget_usd", "chat")]
 
 

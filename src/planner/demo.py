@@ -7,7 +7,11 @@ same data to prove the pipeline wiring. They are not a measure of model quality.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
+
+CASES_DIR = Path(__file__).resolve().parents[2] / "cases"
 
 DEMO_CASES = ("summit_ridge_clean", "summit_ridge_budget_conflict")
 
@@ -15,9 +19,18 @@ PUBLISHERS = ["Vortex Stream", "Hollow Peak Media", "Dispatch Now News Network"]
 TIMEFRAME = {"start": "2027-03-01", "end": "2027-08-22"}
 
 
+def has_canned(case_name: str) -> bool:
+    return case_name in DEMO_CASES or (CASES_DIR / case_name / "canned.json").is_file()
+
+
 def demo_response(case_name: str) -> dict[str, Any]:
+    """What a perfect model returns for a case: built in for the two Summit Ridge cases,
+    otherwise read from the case's own canned.json."""
     if case_name not in DEMO_CASES:
-        raise KeyError(f"no canned response for case {case_name!r}")
+        path = CASES_DIR / case_name / "canned.json"
+        if not path.is_file():
+            raise KeyError(f"no canned response for case {case_name!r}")
+        return json.loads(path.read_text())
     chat_budget = 800000 if "budget_conflict" in case_name else 1000000
     chat_quote = "$800,000" if chat_budget == 800000 else "$1,000,000"
     return {
