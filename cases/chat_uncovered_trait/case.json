@@ -1,0 +1,45 @@
+{
+  "description": "No RFP. The audience has a trait no catalog segment covers (pickleball). The mapper must list it as uncovered, not drop it silently or stretch another segment to cover it.",
+  "chat": "Plan for Summit Ridge Outdoors, $500,000, June 1 to August 15, 2027. Goal is online purchases. Target adults 25-44 who camp, hike and play pickleball.",
+  "advertiser": {
+    "advertiser_id": "adv_summit_ridge",
+    "agency_id": "agy_peak_media",
+    "name": "Summit Ridge Outdoors",
+    "category": "Outdoor retail",
+    "website": "summitridgeoutdoors.example"
+  },
+  "expected": {
+    "draft": true,
+    "advertiser": "Summit Ridge Outdoors",
+    "budget_usd": 500000,
+    "timeframe": {
+      "start": "2027-06-01",
+      "end": "2027-08-15"
+    },
+    "goal_metric": "online purchases",
+    "target_audience": [
+      "Adults 25-44 who camp, hike and play pickleball"
+    ],
+    "restricted_publishers": [],
+    "audience_provider_restriction": null,
+    "existing_commitments": [],
+    "buying_preferences": [],
+    "conflicts": [],
+    "audience_segments": [
+      [
+        "mer_adults_25_34"
+      ],
+      [
+        "mer_adults_35_44"
+      ],
+      [
+        "mer_hikers_campers"
+      ]
+    ],
+    "agency_rules_loaded": true,
+    "restricted_publisher_entities": [],
+    "audience_uncovered_contains": [
+      "pickleball"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "description": "Planted fault: 'age 25-44' is listed as uncovered although two chosen age bands cover it.",
+  "task": "mapping_relevance",
+  "material": {
+    "descriptions": [
+      "Adults 25-44 who camp and hike"
+    ],
+    "selections": [
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Adults 25-34 \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers the interest."
+      },
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Adults 35-44 \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers the interest."
+      },
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Hikers & Campers \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers the interest."
+      }
+    ],
+    "uncovered": [
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "trait": "age 25-44"
+      }
+    ]
+  },
+  "labels": {
+    "relevant": true,
+    "covered": false
+  },
+  "why": "The 25-44 age range IS covered by Adults 25-34 and Adults 35-44; calling it uncovered is wrong."
+}

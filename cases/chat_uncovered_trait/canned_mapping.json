@@ -1,0 +1,16 @@
+{
+  "mappings": [
+    {
+      "description": "Adults 25-44 who camp, hike and play pickleball",
+      "segment_ids": [
+        "mer_adults_25_34",
+        "mer_adults_35_44",
+        "mer_hikers_campers"
+      ],
+      "rationale": "Age bands cover 25-44 and Hikers & Campers covers camping and hiking. No catalog segment covers pickleball.",
+      "uncovered_traits": [
+        "plays pickleball"
+      ]
+    }
+  ]
+}

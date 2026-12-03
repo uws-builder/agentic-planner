@@ -343,6 +343,7 @@ def mapping_checks(case: Case, mapping: AudienceMapping) -> list[Check]:
     interchangeable segment ids (the same idea at different providers)."""
     gold = case.expected.get("audience_segments")
     chosen = mapping.segment_ids()
+    known_gaps = case.expected.get("audience_uncovered_contains", [])
     checks = [
         Check(
             "map_audience",
@@ -351,6 +352,11 @@ def mapping_checks(case: Case, mapping: AudienceMapping) -> list[Check]:
             "; ".join(f"{r.segment_id} ({r.reason})" for r in mapping.rejected[:3]),
         )
     ]
+    if known_gaps:  # a trait nothing in the catalog covers must be reported, not dropped or stretched
+        reported = " ".join(norm_name(u.trait) for u in mapping.uncovered)
+        unreported = [g for g in known_gaps if norm_name(g) not in reported]
+        checks.append(Check("map_audience", "reports the traits no segment covers",
+                            not unreported, ", ".join(unreported)))
     if gold is None:
         return checks
     found = [g for g in gold if any(i in chosen for i in g)]
@@ -461,6 +467,7 @@ def judge_checks(
             descriptions,
             [{"description": s.description, "segment": f"{s.segment.name} · {s.segment.provider}",
               "rationale": s.rationale} for s in mapping.selections],
+            [{"description": u.description, "trait": u.trait} for u in mapping.uncovered],
         )
         names = {
             "relevant": "[judge] every chosen segment is called for by the description",

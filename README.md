@@ -68,8 +68,10 @@ loosening:
 
 The audience catalog is loaded as context. The model is only shown segments from allowed
 providers, and every segment id it returns is checked against the catalog afterward: anything
-invented or from a disallowed provider is rejected. The planner confirms the mapping on the
-Verify screen.
+invented or from a disallowed provider is rejected. The mapper must also list every trait of the
+audience description that no chosen segment covers, as structured data; the Verify screen warns
+about each one and the plan screen repeats it, so a gap is never silent. The planner confirms the
+mapping on the Verify screen.
 
 ### Publisher mapping
 

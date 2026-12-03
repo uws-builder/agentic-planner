@@ -122,8 +122,9 @@ MAPPING_CRITERIA = (
     Criterion("relevant", "Every chosen segment is clearly called for by the audience descriptions. "
               "A segment for a trait nobody mentioned (or a loose, stretched match) fails."),
     Criterion("covered", "Every trait in the audience descriptions (age, interest, behavior, income, ...) is "
-              "covered by a chosen segment, or a rationale says plainly that it is not. A trait that is "
-              "silently dropped fails."),
+              "covered by a chosen segment, or is listed under the traits the mapper says nothing covers (or a "
+              "rationale says plainly that it is not covered). A trait that is silently dropped fails, and so "
+              "does a trait listed as uncovered when a chosen segment plainly covers it."),
     Criterion("rationale_true", "Each rationale states only things that are true of the chosen segments and the "
               "description. A rationale that claims coverage the segments do not provide fails."),
 )
@@ -133,13 +134,16 @@ FAITHFUL = Criterion("supported", "Everything the value asserts is stated, or di
                      "meaning fails. Mere rewording, shortening and normalizing do not.")
 
 
-def mapping_material(descriptions: list[str], selections: list[dict[str, str]]) -> str:
+def mapping_material(descriptions: list[str], selections: list[dict[str, str]],
+                     uncovered: list[dict[str, str]] | None = None) -> str:
     lines = ["Audience descriptions:"] + [f"{i}. {d}" for i, d in enumerate(descriptions, 1)]
     lines += ["", "Chosen segments (each with the rationale given for it):"]
     for s in selections:
         lines.append(f"- {s['segment']}  | for: {s['description']}  | rationale: {s['rationale']}")
     if not selections:
         lines.append("- (none)")
+    lines += ["", "Traits the mapper says no chosen segment covers:"]
+    lines += [f"- {u['trait']}  | from: {u['description']}" for u in (uncovered or [])] or ["- (none listed)"]
     return "\n".join(lines)
 
 
@@ -163,7 +167,7 @@ def criteria_for(task: str) -> list[Criterion]:
 
 def material_for(task: str, material: dict[str, Any]) -> str:
     if task == "mapping_relevance":
-        return mapping_material(material["descriptions"], material["selections"])
+        return mapping_material(material["descriptions"], material["selections"], material.get("uncovered"))
     return faithfulness_material(material["field"], material["source"], material["value"], material["quote"])
 
 

@@ -638,6 +638,10 @@ def render_audience(run: dict[str, Any], descriptions: list[str]) -> bool:
                 st.caption(picks[0].rationale)
             else:
                 st.caption("⚠️ Nothing in the catalog fit this one. Add segments below if you know one.")
+            gaps = [u.trait for u in mapping.uncovered if u.description == desc]
+            if gaps:
+                st.warning("Not covered by any catalog segment: " + "; ".join(gaps)
+                           + ". Add a segment below if you know one, or accept the gap.")
         saved = st.session_state.get("saved_segments")
         default = [i for i in (saved if saved is not None else mapping.segment_ids()) if i in options]
         picked = st.multiselect(
@@ -751,6 +755,9 @@ def screen_plan(run: dict[str, Any]) -> None:
                     f"**{label}**  \n{text.replace('; ', ', ')}"
                 )
 
+        gaps = run["mapping"].uncovered if run.get("mapping") is not None else ()
+        if gaps:
+            st.caption("Audience traits no catalog segment covers: " + "; ".join(u.trait for u in gaps) + ".")
         st.markdown("**Draft plan**" if len(shown) == 1 else "**Draft plans**")
         if len(shown) == 1:
             st.markdown(plan_table_markdown(shown[0]))

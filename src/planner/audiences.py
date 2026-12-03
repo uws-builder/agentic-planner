@@ -33,8 +33,9 @@ behavior, an income level) needs one segment per trait. Pick the closest segment
 - If nothing in the catalog fits a description or part of it, leave that part out and \
 say so in the rationale. Do not stretch a segment to cover it.
 - Never drop a trait silently. Every trait in a description (including ones about where or how \
-the audience is reached) gets a segment, or a plain statement in the rationale that it is not \
-covered. A reviewer reads your rationale to find the gaps.
+the audience is reached) gets a segment, or is listed in uncovered_traits. List each trait that no \
+chosen segment covers, as a short phrase taken from the description. Use an empty list only when \
+every trait is covered. A reviewer reads this list to find the gaps.
 - Keep each rationale to one or two sentences.
 """
 
@@ -60,6 +61,14 @@ class Selection:
 
 
 @dataclass(frozen=True)
+class Uncovered:
+    """A trait in an audience description that no chosen segment covers, as the mapper says."""
+
+    description: str
+    trait: str
+
+
+@dataclass(frozen=True)
 class Rejected:
     segment_id: str
     description: str
@@ -71,6 +80,7 @@ class AudienceMapping:
     selections: tuple[Selection, ...] = ()
     rejected: tuple[Rejected, ...] = ()
     unmatched: tuple[str, ...] = ()  # descriptions that ended with no valid segment
+    uncovered: tuple[Uncovered, ...] = ()  # traits the mapper says no chosen segment covers
 
     def segment_ids(self) -> list[str]:
         seen: list[str] = []
@@ -103,8 +113,13 @@ def mapping_output() -> OutputSpec:
                             "description": {"type": "string", "description": "The audience description, copied as given."},
                             "segment_ids": {"type": "array", "items": {"type": "string"}},
                             "rationale": {"type": "string"},
+                            "uncovered_traits": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "description": "Traits of this description that no chosen segment covers.",
+                            },
                         },
-                        "required": ["description", "segment_ids", "rationale"],
+                        "required": ["description", "segment_ids", "rationale", "uncovered_traits"],
                         "additionalProperties": False,
                     },
                 }
@@ -134,6 +149,8 @@ def parse_mapping(raw: dict[str, Any]) -> list[dict[str, Any]]:
             and isinstance(item.get("segment_ids"), list)
             and all(isinstance(i, str) for i in item["segment_ids"])
             and isinstance(item.get("rationale"), str)
+            and isinstance(item.get("uncovered_traits", []), list)
+            and all(isinstance(t, str) for t in item.get("uncovered_traits", []))
         )
         if not ok:
             raise SchemaError(f"bad audience mapping entry: {item!r}")
@@ -156,8 +173,13 @@ def map_audience(
 
     selections: list[Selection] = []
     rejected: list[Rejected] = []
+    uncovered: list[Uncovered] = []
     matched: set[str] = set()
     for item in parse_mapping(raw):
+        for trait in item.get("uncovered_traits", []):
+            entry = Uncovered(item["description"], trait.strip())
+            if entry.trait and entry not in uncovered:
+                uncovered.append(entry)
         for seg_id in item["segment_ids"]:
             if seg_id not in by_id:
                 rejected.append(Rejected(seg_id, item["description"], "not in catalog"))
@@ -167,4 +189,4 @@ def map_audience(
                 selections.append(Selection(item["description"], by_id[seg_id], item["rationale"]))
                 matched.add(item["description"])
     unmatched = tuple(d for d in descriptions if d not in matched)
-    return AudienceMapping(tuple(selections), tuple(rejected), unmatched)
+    return AudienceMapping(tuple(selections), tuple(rejected), unmatched, tuple(uncovered))

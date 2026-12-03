@@ -1,0 +1,32 @@
+{
+  "description": "Planted fault: a trait is dropped and nothing is listed as uncovered.",
+  "task": "mapping_relevance",
+  "material": {
+    "descriptions": [
+      "Adults 25-44 who camp, hike and fly fish"
+    ],
+    "selections": [
+      {
+        "description": "Adults 25-44 who camp, hike and fly fish",
+        "segment": "Adults 25-34 \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers camping and hiking."
+      },
+      {
+        "description": "Adults 25-44 who camp, hike and fly fish",
+        "segment": "Adults 35-44 \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers camping and hiking."
+      },
+      {
+        "description": "Adults 25-44 who camp, hike and fly fish",
+        "segment": "Hikers & Campers \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers camping and hiking."
+      }
+    ],
+    "uncovered": []
+  },
+  "labels": {
+    "relevant": true,
+    "covered": false
+  },
+  "why": "Fly fishing is covered by no segment and is not listed anywhere."
+}
