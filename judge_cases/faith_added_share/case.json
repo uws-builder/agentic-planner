@@ -1,0 +1,14 @@
+{
+  "description": "Planted fault: a budget share the quote never states.",
+  "task": "extraction_faithfulness",
+  "material": {
+    "field": "target_audience",
+    "source": "pdf",
+    "value": "Primary: U.S. adults 25-54 who hike, camp or spend regular time outdoors (about 80% of budget)",
+    "quote": "The primary audience is U.S. adults 25\u201354 who hike, camp or spend regular time outdoors"
+  },
+  "labels": {
+    "supported": false
+  },
+  "why": "'about 80% of budget' is not in the quote."
+}

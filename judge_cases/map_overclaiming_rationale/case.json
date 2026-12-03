@@ -1,0 +1,26 @@
+{
+  "description": "Planted fault: the rationale claims coverage the segments lack.",
+  "task": "mapping_relevance",
+  "material": {
+    "descriptions": [
+      "Adults 25-44 who camp and hike"
+    ],
+    "selections": [
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Adults 25-34 \u00b7 Meridian Audience Data",
+        "rationale": "Covers adults 25-54 who hike, camp and buy outdoor gear."
+      },
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Hikers & Campers \u00b7 Meridian Audience Data",
+        "rationale": "Covers adults 25-54 who hike, camp and buy outdoor gear."
+      }
+    ]
+  },
+  "labels": {
+    "relevant": true,
+    "rationale_true": false
+  },
+  "why": "The segments are 25-34 and hikers; they do not cover 25-54 or gear buyers."
+}

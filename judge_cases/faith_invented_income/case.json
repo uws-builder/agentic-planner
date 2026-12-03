@@ -1,0 +1,14 @@
+{
+  "description": "Planted fault: an income level the quote never states.",
+  "task": "extraction_faithfulness",
+  "material": {
+    "field": "target_audience",
+    "source": "chat",
+    "value": "Adults 25-54 with household income $100K+ who camp",
+    "quote": "Target adults 25-54 who camp."
+  },
+  "labels": {
+    "supported": false
+  },
+  "why": "Household income is invented."
+}

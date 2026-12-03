@@ -1,0 +1,13 @@
+{
+  "description": "A faithful extraction.",
+  "task": "extraction_faithfulness",
+  "material": {
+    "field": "target_audience",
+    "source": "chat",
+    "value": "Adults 25-44 who camp and hike",
+    "quote": "Target adults 25-44 who camp and hike."
+  },
+  "labels": {
+    "supported": true
+  }
+}

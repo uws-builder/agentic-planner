@@ -24,6 +24,7 @@ from planner.context import (
     NO_GUIDELINES,
 )
 from planner.evals import expected_needs_input, score
+from planner.judge import FAITHFUL, MAPPING_CRITERIA, Criterion, faithfulness_material, judge, mapping_material
 from planner.model import ModelClient
 from planner.names import norm_name
 from planner.plan import PlanError, build_dummy_plan
@@ -416,8 +417,72 @@ def run_compile_case(case: CompileCase, client: ModelClient) -> list[Check]:
     return compile_checks(case, compiled)
 
 
+# Free-text fields code cannot grade, and the task each belongs to.
+JUDGED_FIELDS = {
+    "goal_metric": "resolve_goal",
+    "target_audience": "resolve_audience",
+    "buying_preferences": "extract_candidates",
+    "audience_provider_restriction": "extract_candidates",
+}
+
+
+def _show(value) -> str:
+    return "; ".join(map(str, value)) if isinstance(value, list) else str(value)
+
+
+def judge_checks(
+    extraction: Extraction, mapping: AudienceMapping | None, descriptions: list[str], judge_client: ModelClient
+) -> list[Check]:
+    """Judge-graded checks, added beside the code-graded ones, never instead of them. Each is
+    labeled [judge]. If the judge cannot grade (a call error, a malformed reply) the check FAILS
+    with that reason: an ungraded output is never a pass."""
+    checks: list[Check] = []
+
+    for field, task in JUDGED_FIELDS.items():
+        cands = extraction.get(field, [])
+        if not cands:
+            continue
+        name = f"[judge] {field} values are supported by their quotes"
+        material = "\n\n".join(
+            f"### Candidate {i}\n" + faithfulness_material(field, c.source, _show(c.value), c.quote)
+            for i, c in enumerate(cands)
+        )
+        criteria = [Criterion(f"supported_{i}", f"Candidate {i}: {FAITHFUL.text}") for i in range(len(cands))]
+        try:
+            verdicts = judge(material, criteria, judge_client)
+        except Exception as err:  # noqa: BLE001
+            checks.append(Check(task, name, False, f"could not be graded: {type(err).__name__}: {err}"))
+            continue
+        bad = [f"candidate {i}: {v.reason}" for i, v in enumerate(verdicts) if not v.passed]
+        checks.append(Check(task, name, not bad, "; ".join(bad)))
+
+    if mapping is not None and mapping.selections:
+        material = mapping_material(
+            descriptions,
+            [{"description": s.description, "segment": f"{s.segment.name} · {s.segment.provider}",
+              "rationale": s.rationale} for s in mapping.selections],
+        )
+        names = {
+            "relevant": "[judge] every chosen segment is called for by the description",
+            "covered": "[judge] every trait is covered, or the rationale says it is not",
+            "rationale_true": "[judge] the rationales are accurate",
+        }
+        try:
+            verdicts = judge(material, list(MAPPING_CRITERIA), judge_client)
+        except Exception as err:  # noqa: BLE001
+            checks.append(Check("map_audience", "[judge] the mapping could be graded", False,
+                                f"could not be graded: {type(err).__name__}: {err}"))
+        else:
+            checks += [Check("map_audience", names[v.criterion], v.passed, "" if v.passed else v.reason)
+                       for v in verdicts]
+    return checks
+
+
 def run_case(
-    case: Case, client: ModelClient, catalog: AudienceCatalog | None = None
+    case: Case,
+    client: ModelClient,
+    catalog: AudienceCatalog | None = None,
+    judge_client: ModelClient | None = None,
 ) -> list[Check]:
     """Extract with `client`, map the audience when the case expects segments, then run
     every check. A model failure is a failed check rather than a crash, so one bad case
@@ -452,7 +517,11 @@ def run_case(
         )
     except Exception as err:  # noqa: BLE001
         extra.append(Check("map_publishers", "the mapping step completed", False, f"{type(err).__name__}: {err}"))
-    return checks_for(case, extraction, mapping, publisher_mapping) + extra
+    result = checks_for(case, extraction, mapping, publisher_mapping) + extra
+    if judge_client is not None:
+        descriptions = reconcile(extraction)["target_audience"].value or []
+        result += judge_checks(extraction, mapping, descriptions, judge_client)
+    return result
 
 
 # ---- the grid --------------------------------------------------------------

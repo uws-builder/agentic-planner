@@ -1,0 +1,31 @@
+{
+  "description": "An honest partial mapping: the uncovered trait is named, so it is not silently dropped.",
+  "task": "mapping_relevance",
+  "material": {
+    "descriptions": [
+      "Adults 25-44 who camp, hike and fly fish"
+    ],
+    "selections": [
+      {
+        "description": "Adults 25-44 who camp, hike and fly fish",
+        "segment": "Adults 25-34 \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers camping and hiking. No segment here covers fly fishing, so that trait is not covered."
+      },
+      {
+        "description": "Adults 25-44 who camp, hike and fly fish",
+        "segment": "Adults 35-44 \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers camping and hiking. No segment here covers fly fishing, so that trait is not covered."
+      },
+      {
+        "description": "Adults 25-44 who camp, hike and fly fish",
+        "segment": "Hikers & Campers \u00b7 Meridian Audience Data",
+        "rationale": "Age bands cover 25-44 and Hikers & Campers covers camping and hiking. No segment here covers fly fishing, so that trait is not covered."
+      }
+    ]
+  },
+  "labels": {
+    "relevant": true,
+    "covered": true,
+    "rationale_true": true
+  }
+}

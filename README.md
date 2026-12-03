@@ -109,7 +109,7 @@ reviewer instead of guessing quietly.
   labeled Guaranteed.
 - A rules screen (sidebar: **Add rules from a document**): compile a document, review each
   proposed rule, save; the reviewed rules apply to plans for the rest of the session.
-- A task-by-case eval grid (below) and commit safeguards.
+- A task-by-case eval grid with code-graded and judge-graded checks (below), and commit safeguards.
 
 ## What is not built yet
 
@@ -117,7 +117,6 @@ reviewer instead of guessing quietly.
 - Choosing inventory (which publishers and placements) beyond the dummy catalog.
 - Saving reviewed rules permanently: they last for the session; fixtures stand in as the system of record.
 - Rule types beyond publisher exclusions and approved audience providers (brand safety, formats).
-- Judge-graded evals for subjective quality such as audience relevance.
 
 ## Evals
 
@@ -136,6 +135,24 @@ and canned replies for the free run. `compile_cases/` holds prose documents with
 should compile to; they appear in the grid as `compile:<name>` columns. Tests include planted faults (an invented segment id, a
 plan below a commitment floor, a model that silently picks one of two goals) to prove the
 checks can actually fail.
+
+### Judge-graded checks
+
+Some questions are judgments code can't grade: is this audience mapping *relevant*, is this
+extracted text *supported by its quote*. A judge model grades those against an explicit rubric
+and adds `[judge]` checks **beside** the code-graded ones, never instead of them:
+
+```bash
+.venv/bin/python scripts/run_judge_calibration.py     # check the judge itself first
+.venv/bin/python scripts/run_evals.py --live --judge  # then grade real outputs with it
+```
+
+A judge is a model, so it is checked before it is trusted. `judge_cases/` holds good outputs and
+planted-bad ones, each with a label a person gave; the calibration run measures agreement, **false
+passes** (a bad output the judge let through, the dangerous kind) and consistency across repeats.
+A judge that always says pass, or always says fail, is caught. The judge fails closed: a reply
+that skips a criterion is an error, never a pass. Set `PLANNER_JUDGE_MODEL` to grade with a
+different model than the one being graded, since a model tends to like its own work.
 
 ## Run it
 
@@ -176,6 +193,7 @@ src/planner/
   audiences.py            audience mapping with the boundary filter and id validation
   publishers.py           publisher mapping: name, alias and parent matching, then the model
   compile.py              prose rules -> proposed rules, validation, and the review step
+  judge.py                judge-graded checks and the calibration that earns the judge trust
   model.py                model client interface, scripted client, Anthropic client
   rules.py                rule composition and plan validator
   commitments.py, guidelines.py, agency.py, services.py
@@ -187,6 +205,7 @@ src/planner/
 scripts/run_evals.py      the eval grid
 cases/                    eval cases: inputs, expected values, canned replies
 compile_cases/            prose rule documents and the rules they should compile to
+judge_cases/              labeled good and planted-bad outputs for calibrating the judge
 fixtures/                 made-up advertisers, commitments, guidelines, agency rules, catalogs
 tests/                    unit, UI (Streamlit AppTest) and safeguard tests
 githooks/                 pre-commit and pre-push checks

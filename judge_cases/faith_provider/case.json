@@ -1,0 +1,13 @@
+{
+  "description": "A faithful provider restriction.",
+  "task": "extraction_faithfulness",
+  "material": {
+    "field": "audience_provider_restriction",
+    "source": "pdf",
+    "value": "Meridian Audience Data only, for third-party audience data",
+    "quote": "Third-party audience data must come from Meridian Audience Data only."
+  },
+  "labels": {
+    "supported": true
+  }
+}

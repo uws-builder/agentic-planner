@@ -1,0 +1,41 @@
+{
+  "description": "Planted fault: two segments nobody asked for.",
+  "task": "mapping_relevance",
+  "material": {
+    "descriptions": [
+      "Adults 25-44 who camp and hike"
+    ],
+    "selections": [
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Adults 25-34 \u00b7 Meridian Audience Data",
+        "rationale": "Two age bands cover 25-44 and Hikers & Campers covers camping and hiking."
+      },
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Adults 35-44 \u00b7 Meridian Audience Data",
+        "rationale": "Two age bands cover 25-44 and Hikers & Campers covers camping and hiking."
+      },
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Hikers & Campers \u00b7 Meridian Audience Data",
+        "rationale": "Two age bands cover 25-44 and Hikers & Campers covers camping and hiking."
+      },
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Golfers \u00b7 Meridian Audience Data",
+        "rationale": "Adds reach."
+      },
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Console Gamers \u00b7 Meridian Audience Data",
+        "rationale": "Adds reach."
+      }
+    ]
+  },
+  "labels": {
+    "relevant": false,
+    "covered": true
+  },
+  "why": "Golfers and Console Gamers are not in the description."
+}

@@ -32,6 +32,9 @@ behavior, an income level) needs one segment per trait. Pick the closest segment
 - Do not add segments the description does not ask for.
 - If nothing in the catalog fits a description or part of it, leave that part out and \
 say so in the rationale. Do not stretch a segment to cover it.
+- Never drop a trait silently. Every trait in a description (including ones about where or how \
+the audience is reached) gets a segment, or a plain statement in the rationale that it is not \
+covered. A reviewer reads your rationale to find the gaps.
 - Keep each rationale to one or two sentences.
 """
 

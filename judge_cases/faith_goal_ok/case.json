@@ -1,0 +1,13 @@
+{
+  "description": "A faithful goal.",
+  "task": "extraction_faithfulness",
+  "material": {
+    "field": "goal_metric",
+    "source": "chat",
+    "value": "online purchases",
+    "quote": "Goal is online purchases"
+  },
+  "labels": {
+    "supported": true
+  }
+}

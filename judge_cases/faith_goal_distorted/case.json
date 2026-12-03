@@ -1,0 +1,14 @@
+{
+  "description": "Planted fault: the goal's meaning is changed.",
+  "task": "extraction_faithfulness",
+  "material": {
+    "field": "goal_metric",
+    "source": "pdf",
+    "value": "brand awareness",
+    "quote": "Drive qualified traffic and purchases to summitridgeoutdoors.example during each flight"
+  },
+  "labels": {
+    "supported": false
+  },
+  "why": "The quote is about traffic and purchases, not awareness."
+}

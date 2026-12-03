@@ -38,6 +38,16 @@ Rules:
 - Report every statement a source makes about each field, one candidate per \
 statement, even when two sources disagree. Do not resolve disagreements.
 - Copy the supporting quote verbatim from the source. Never paraphrase it.
+- The quote must support the WHOLE value: put nothing in a value that its quote does not say. \
+Fields that can hold several values (target audience, buying preferences, restricted publishers, \
+existing commitments): report one candidate per sentence or table row, each with its own quote, \
+rather than joining several statements into one value under one quote. Single-valued fields \
+(advertiser, budget, timeframe, goal, audience provider restriction): one candidate per distinct \
+statement, as before. Quote complete sentences or clauses, never cut off mid-sentence, copied \
+character for character. A value is only what its quote says: add no parentheticals, no shares \
+of budget, no labels and no context taken from elsewhere in the document. When several statements agree, \
+give their candidates the identical value, worded the same way, so that agreeing sources are \
+not mistaken for disagreeing ones.
 - Only report what a source actually states. If no source mentions a field, \
 return an empty list for it. Never guess or fill gaps.
 - Budget is the single total budget, a plain number in US dollars. If a source offers \

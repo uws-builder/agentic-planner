@@ -1,0 +1,13 @@
+{
+  "description": "Rewording and normalizing are fine.",
+  "task": "extraction_faithfulness",
+  "material": {
+    "field": "buying_preferences",
+    "source": "pdf",
+    "value": "Brand-safe, family-appropriate content at or below TV-PG",
+    "quote": "Brand-safe, family-appropriate content at or below a TV-PG rating"
+  },
+  "labels": {
+    "supported": true
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "description": "Planted fault: Cat Owners offered for dog owners.",
+  "task": "mapping_relevance",
+  "material": {
+    "descriptions": [
+      "Dog owners aged 25-54"
+    ],
+    "selections": [
+      {
+        "description": "Dog owners aged 25-54",
+        "segment": "Cat Owners \u00b7 Meridian Audience Data",
+        "rationale": "Cat Owners is the closest pet segment."
+      },
+      {
+        "description": "Dog owners aged 25-54",
+        "segment": "Adults 35-44 \u00b7 Meridian Audience Data",
+        "rationale": "An age band inside 25-54."
+      }
+    ]
+  },
+  "labels": {
+    "relevant": false
+  },
+  "why": "Cat owners are not dog owners."
+}

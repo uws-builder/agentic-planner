@@ -1,0 +1,22 @@
+{
+  "description": "Planted fault: the age range is silently dropped.",
+  "task": "mapping_relevance",
+  "material": {
+    "descriptions": [
+      "Adults 25-44 who camp and hike"
+    ],
+    "selections": [
+      {
+        "description": "Adults 25-44 who camp and hike",
+        "segment": "Hikers & Campers \u00b7 Meridian Audience Data",
+        "rationale": "Hikers & Campers covers the camping and hiking interest."
+      }
+    ]
+  },
+  "labels": {
+    "relevant": true,
+    "covered": false,
+    "rationale_true": true
+  },
+  "why": "Nothing covers 25-44, and the rationale does not say it is missing."
+}

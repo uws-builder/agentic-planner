@@ -98,3 +98,30 @@ def load_compile_case(case_dir: Path) -> CompileCase:
 
 def discover_compile_dirs(root: Path = COMPILE_CASES_DIR) -> list[Path]:
     return sorted(p.parent for p in root.glob("*/expected.json"))
+
+
+# ---- judge cases: labeled examples used to calibrate the judge itself ---------------------
+
+JUDGE_CASES_DIR = REPO_ROOT / "judge_cases"
+
+
+@dataclass(frozen=True)
+class JudgeCase:
+    """judge_cases/<name>/case.json: the task, the material to grade, and the label a person gave
+    each criterion (true = the output is good on that criterion). Planted-bad examples carry a
+    'why' saying what is wrong with them."""
+
+    name: str
+    description: str
+    task: str
+    material: dict[str, Any]
+    labels: dict[str, bool]
+
+
+def load_judge_case(case_dir: Path) -> JudgeCase:
+    raw = json.loads((case_dir / "case.json").read_text())
+    return JudgeCase(case_dir.name, raw.get("description", ""), raw["task"], raw["material"], raw["labels"])
+
+
+def discover_judge_dirs(root: Path = JUDGE_CASES_DIR) -> list[Path]:
+    return sorted(p.parent for p in root.glob("*/case.json"))
