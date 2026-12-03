@@ -115,8 +115,9 @@ reviewer instead of guessing quietly.
 - An **Evals** panel at the bottom of the Input, Verify and Plan screens, collapsed by default:
   the selected example case's checks by task, every individual check with its result, and the
   right answers the case is graded against. It says who grades each check (plain code, or a
-  judge model) and whether a model produces the output being graded. It runs on saved replies,
-  so it is free.
+  judge model) and whether a model produces the output being graded. In demo mode it runs the
+  code checks on saved replies (free) and lists the judge checks as "not run". In real-model mode,
+  on a case's own request, it grades what the model just produced and shows the judge's verdicts.
 
 ## What is not built yet
 

@@ -69,6 +69,7 @@ class Check:
     name: str
     passed: bool
     detail: str = ""
+    ran: bool = True  # False for a check that is listed but was not run (a judge check without a judge)
 
 
 def _has_warning(case: Case, *messages: str) -> bool:
@@ -432,6 +433,28 @@ JUDGED_FIELDS = {
 }
 
 
+MAPPING_JUDGE_NAMES = {
+    "relevant": "[judge] every chosen segment is called for by the description",
+    "covered": "[judge] every trait is covered, or the rationale says it is not",
+    "rationale_true": "[judge] the rationales are accurate",
+}
+
+
+def _field_judge_name(field: str) -> str:
+    return f"[judge] {field} values are supported by their quotes"
+
+
+def unrun_judge_checks(extraction: Extraction, mapping: AudienceMapping | None) -> list[Check]:
+    """The judge checks that WOULD run on this output, listed but not run (ran=False). Lets a screen
+    show what a judge grades even when no judge is available. Mirrors judge_checks."""
+    note = "Needs a judge model."
+    checks = [Check(task, _field_judge_name(field), False, note, ran=False)
+              for field, task in JUDGED_FIELDS.items() if extraction.get(field, [])]
+    if mapping is not None and mapping.selections:
+        checks += [Check("map_audience", name, False, note, ran=False) for name in MAPPING_JUDGE_NAMES.values()]
+    return checks
+
+
 def _show(value) -> str:
     return "; ".join(map(str, value)) if isinstance(value, list) else str(value)
 
@@ -448,7 +471,7 @@ def judge_checks(
         cands = extraction.get(field, [])
         if not cands:
             continue
-        name = f"[judge] {field} values are supported by their quotes"
+        name = _field_judge_name(field)
         material = "\n\n".join(
             f"### Candidate {i}\n" + faithfulness_material(field, c.source, _show(c.value), c.quote)
             for i, c in enumerate(cands)
@@ -469,11 +492,7 @@ def judge_checks(
               "rationale": s.rationale} for s in mapping.selections],
             [{"description": u.description, "trait": u.trait} for u in mapping.uncovered],
         )
-        names = {
-            "relevant": "[judge] every chosen segment is called for by the description",
-            "covered": "[judge] every trait is covered, or the rationale says it is not",
-            "rationale_true": "[judge] the rationales are accurate",
-        }
+        names = MAPPING_JUDGE_NAMES
         try:
             verdicts = judge(material, list(MAPPING_CRITERIA), judge_client)
         except Exception as err:  # noqa: BLE001
@@ -490,6 +509,7 @@ def run_case(
     client: ModelClient,
     catalog: AudienceCatalog | None = None,
     judge_client: ModelClient | None = None,
+    list_unrun_judge: bool = False,
 ) -> list[Check]:
     """Extract with `client`, map the audience when the case expects segments, then run
     every check. A model failure is a failed check rather than a crash, so one bad case
@@ -528,6 +548,8 @@ def run_case(
     if judge_client is not None:
         descriptions = reconcile(extraction)["target_audience"].value or []
         result += judge_checks(extraction, mapping, descriptions, judge_client)
+    elif list_unrun_judge:  # a screen wants to show what a judge would grade; the grid never asks
+        result += unrun_judge_checks(extraction, mapping)
     return result
 
 
@@ -536,7 +558,7 @@ def run_case(
 
 def task_result(checks: list[Check], task_id: str) -> tuple[int, int] | None:
     """(passed, total) for a task, or None when it has no checks."""
-    mine = [c for c in checks if c.task == task_id]
+    mine = [c for c in checks if c.task == task_id and c.ran]
     if not mine:
         return None
     return sum(c.passed for c in mine), len(mine)
@@ -576,5 +598,5 @@ def failures(results: dict[str, list[Check]]) -> list[str]:
         f"{case}: {names[c.task]}: {c.name}" + (f" ({c.detail})" if c.detail else "")
         for case, checks in results.items()
         for c in checks
-        if not c.passed
+        if c.ran and not c.passed
     ]

@@ -41,7 +41,18 @@ from planner.compile import (
 from planner.config import load_env
 from planner.context import build_context
 from planner.demo import DEMO_CASES, compile_client, has_canned, scripted_client
-from planner.eval_report import check_rows, expected_for_display, free_eval, summary as eval_summary, task_rows
+from planner.checks import judge_checks
+from planner.eval_report import (
+    check_rows,
+    expected_for_display,
+    free_eval,
+    inputs_match_case,
+    live_eval,
+    summary as eval_summary,
+    task_rows,
+    with_judge_results,
+)
+from planner.judge import make_judge_client
 from planner.model import AnthropicClient, ModelCallError
 from planner.names import norm_name
 from planner.publishers import Publisher, exclusion_names, map_publishers
@@ -207,8 +218,28 @@ def run_pipeline(sub: dict[str, Any]) -> dict[str, Any]:
     except Exception as err:  # noqa: BLE001 - any failure here is a warning, not a crash
         publisher_error = f"{type(err).__name__}: {err}"
 
+    # In real mode on a case's own request, also grade the output with a judge model, once per run.
+    # A judge failure is a note in the evals panel, never a failed run.
+    judged, judge_error = None, None
+    graded_case = CASES.get(sub["case_name"])
+    if sub["mode"] == REAL and graded_case is not None and inputs_match_case(
+            sub["chat_text"], sub["pdf_path"], graded_case):
+        t = time.perf_counter()
+        try:
+            judged = judge_checks(
+                extraction,
+                mapping if "audience_segments" in graded_case.expected else None,
+                reconciled["target_audience"].value or [],
+                make_judge_client(),
+            )
+        except Exception as err:  # noqa: BLE001
+            judge_error = f"{type(err).__name__}: {err}"
+        timings["judge"] = time.perf_counter() - t
+
     usage = getattr(client, "last_usage", None)
     return {
+        "judged": judged,
+        "judge_error": judge_error,
         "publisher_mapping": publisher_mapping,
         "publisher_catalog": publisher_catalog,
         "publisher_error": publisher_error,
@@ -908,32 +939,59 @@ def cached_free_eval(case_name: str):
     return free_eval(CASES[case_name])
 
 
+def live_run_for(case: Case) -> dict[str, Any] | None:
+    """The real model's run, when it was made on this case's own inputs (so its right answers apply)."""
+    sub, run = st.session_state.get("submitted"), st.session_state.get("run")
+    if sub is None or run is None or sub["mode"] != REAL or sub["case_name"] != case.name:
+        return None
+    return run if inputs_match_case(sub["chat_text"], sub["pdf_path"], case) else None
+
+
 def render_evals() -> None:
-    """The evals for the selected example case, collapsed so it never gets in the way. It runs
-    the same checks as scripts/run_evals.py, on the case's saved replies (free, no model call)."""
+    """The evals for the selected example case, collapsed so it never gets in the way.
+
+    Demo mode: the code checks on the case's saved replies (free). The judge checks are listed as
+    "not run", since a judge is a model. Real model mode: the same code checks on what the model
+    just produced, and a button to run the judge checks on it (it calls your key)."""
     case = CASES.get(st.session_state["case_name"])
     with st.expander("Evals: how this case is graded"):
         if case is None:
             st.caption("Evals compare the result with known right answers, which only the example "
                        "cases have. Pick an example case to see its evals.")
             return
-        checks = cached_free_eval(case.name)
-        if checks is None:
-            st.caption("This case has no saved replies to grade for free. "
-                       "Run `scripts/run_evals.py --live` to grade it with the real model.")
-            return
+        live = live_run_for(case) if mode == REAL else None
+        if live is not None:
+            checks = live_eval(case, live["extraction"], live["mapping"], live["publisher_mapping"])
+            if live["judged"] is not None:
+                checks = with_judge_results(checks, live["judged"])
+            if live["judge_error"]:
+                st.warning(f"The judge could not run, so its checks are listed as not run: {live['judge_error']}")
+            source = "Graded on what the real model just produced for this case."
+        else:
+            checks = cached_free_eval(case.name)
+            if checks is None:
+                st.caption("This case has no saved replies to grade for free. "
+                           "Run `scripts/run_evals.py --live` to grade it with the real model.")
+                return
+            if mode == REAL:
+                source = ("Graded on this case's saved replies. Build the plan on the case's own request in "
+                          "this mode to grade the real model's output here, judge checks included.")
+            elif REAL_AVAILABLE:
+                source = ("Graded on this case's saved replies (free). Judge checks need a model: switch "
+                          "to Real model and build the plan, and they run on the real output.")
+            else:
+                source = ("Graded on this case's saved replies (free). Judge checks need a model and "
+                          "an API key, which this copy doesn't have.")
         st.markdown(f"**{case.name}**: {case.description}")
         st.caption(
-            "These are the same checks `scripts/run_evals.py` runs, on this case's saved replies "
-            "(free). They prove the code around the model. Only a live run measures the model. "
+            f"{source} They prove the code around the model; only a model run measures the model. "
             "They grade the example case as saved, not any edits you made to the request."
         )
         st.markdown(eval_summary(checks))
         st.caption(
             "**Graded by** says who decides pass or fail: plain code (exact match, rules, math) or a "
-            "judge model (checks labeled `[judge]`, only run with `--judge`). **Model involved** says "
-            "whether a model produces the output being graded. Here that output is a saved reply; "
-            "with `--live` the model writes it fresh."
+            "judge model (checks labeled `[judge]`). **Model involved** says whether a model "
+            "produces the output being graded."
         )
         tab_tasks, tab_checks, tab_expected = st.tabs(["By task", "Every check", "What it expects"])
         with tab_tasks:

@@ -27,7 +27,7 @@ def case(name="summit_ridge_clean"):
 
 def test_the_free_eval_is_the_same_checks_the_grid_runs():
     c = case()
-    assert free_eval(c) == run_case(c, scripted_client(c.name))
+    assert free_eval(c) == run_case(c, scripted_client(c.name), list_unrun_judge=True)
 
 
 def test_every_case_with_saved_replies_passes_its_free_eval():
@@ -83,8 +83,59 @@ def test_a_check_is_graded_by_code_unless_it_is_labeled_judge():
     assert graded_by(Check("map_audience", "[judge] every trait is covered", True)) == "judge model"
 
 
-def test_the_free_eval_has_no_judge_checks():
-    assert {r["Graded by"] for r in check_rows(free_eval(case()))} == {"code"}
+def test_the_free_eval_lists_judge_checks_but_runs_none_of_them():
+    checks = free_eval(case())
+    judge = [c for c in checks if graded_by(c) == "judge model"]
+    assert judge and all(not c.ran for c in judge)
+    assert all(c.ran for c in checks if graded_by(c) == "code")
+    assert {r["Result"] for r in check_rows(checks) if r["Graded by"] == "judge model"} == {"not run"}
+
+
+def test_unrun_judge_checks_do_not_count_as_failures_or_passes():
+    checks = free_eval(case())
+    assert not failures({"x": checks})
+    row = {r.task_id: r for r in task_rows(checks)}["map_audience"]
+    assert row.pending == 3 and row.total == 3 and row.result == "pass 3/3 + 3 judge not run"
+    assert "judge checks are listed but not run" in summary(checks)
+
+
+def test_the_listed_judge_checks_are_exactly_the_ones_a_judge_would_run():
+    import re
+
+    class Always:  # a judge that passes every criterion
+        def call_json(self, system, user, spec):
+            ids = re.findall(r"^- (\S+?):", user.split("## Criteria")[1], flags=re.M)
+            return {"verdicts": [{"criterion": i, "passed": True, "reason": "ok"} for i in ids]}
+
+    for name in ("summit_ridge_clean", "chat_uncovered_trait", "chat_only_complete", "chat_two_goals"):
+        c = case(name)
+        listed = {(k.task, k.name) for k in free_eval(c) if not k.ran}
+        ran = {(k.task, k.name) for k in run_case(c, scripted_client(name), judge_client=Always())
+               if graded_by(k) == "judge model"}
+        assert listed == ran and listed, name
+
+
+def test_a_live_output_is_graded_by_the_same_code_checks_and_lists_the_judge_ones():
+    from planner.audiences import map_audience
+    from planner.checks import constraints_for_case
+    from planner.eval_report import live_eval, with_judge_results
+    from planner.publishers import map_publishers
+    from planner.services import FakeAudienceCatalog, FakePublisherCatalog
+    from planner.summarize import extract_intent, reconcile
+
+    c = case("chat_uncovered_trait")
+    client = scripted_client(c.name)
+    ext = extract_intent(c.bundle, client)
+    rec = reconcile(ext)
+    mapping = map_audience(rec["target_audience"].value or [], FakeAudienceCatalog().segments(),
+                           constraints_for_case(c, rec).allowed_providers, client)
+    pm = map_publishers(rec["restricted_publishers"].value or [], FakePublisherCatalog().publishers(), client)
+    checks = live_eval(c, ext, mapping, pm)
+    assert not failures({"x": checks})
+    assert any(not k.ran for k in checks) and any(k.ran for k in checks)
+    verdict = Check("map_audience", "[judge] the rationales are accurate", False, "it lied")
+    merged = with_judge_results(checks, [verdict])
+    assert all(k.ran for k in merged) and verdict in merged
 
 
 def test_a_task_graded_by_both_says_so():
@@ -151,3 +202,82 @@ def test_the_evals_follow_the_selected_case():
     assert "chat_uncovered_trait" in text
     shown = "".join(d.value.to_string() for d in at.dataframe)
     assert "reports the traits no segment covers" in shown
+
+
+# ---- judge checks and real-model mode ---------------------------------------
+
+
+def test_inputs_match_the_case_only_when_message_and_brief_are_its_own():
+    from planner.eval_report import inputs_match_case
+
+    c = case()
+    own_pdf = c.bundle.pdf.source
+    assert inputs_match_case(c.bundle.chat_text, own_pdf, c)
+    assert inputs_match_case("  " + c.bundle.chat_text + "\n", own_pdf, c)
+    assert not inputs_match_case(c.bundle.chat_text + " Also $5M.", own_pdf, c)
+    assert not inputs_match_case(c.bundle.chat_text, "/tmp/other.pdf", c)
+    assert not inputs_match_case(c.bundle.chat_text, None, c)
+
+
+def test_demo_mode_lists_the_judge_checks_as_not_run():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    frames = "".join(d.value.to_string() for d in at.dataframe)
+    assert "[judge]" in frames and "not run" in frames
+
+
+@pytest.fixture
+def real_mode(monkeypatch):
+    """Real-model mode with the model replaced by saved replies and a judge that passes everything."""
+    import re
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
+    monkeypatch.delenv("PLANNER_DEMO_ONLY", raising=False)
+    monkeypatch.setattr("planner.model.AnthropicClient", lambda *a, **k: scripted_client("summit_ridge_clean"))
+    calls = []
+
+    class Always:
+        def call_json(self, system, user, spec):
+            calls.append(user)
+            ids = re.findall(r"^- (\S+?):", user.split("## Criteria")[1], flags=re.M)
+            return {"verdicts": [{"criterion": i, "passed": True, "reason": "ok"} for i in ids]}
+
+    monkeypatch.setattr("planner.judge.make_judge_client", lambda: Always())
+    return calls
+
+
+def build_in_real_mode(chat_text: str | None = None) -> AppTest:
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at.radio(key="mode").set_value("Real model").run()
+    assert not at.exception, at.exception
+    at.selectbox(key="case_name").select("summit_ridge_clean").run()
+    if chat_text is not None:
+        at.text_area(key="chat_text").set_value(chat_text).run()
+    at.button(key="build").click().run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_in_real_mode_the_judge_grades_the_real_output_with_no_button(real_mode):
+    at = build_in_real_mode()
+    assert "run_judge" not in {b.key for b in at.button if b.key}
+    frames = "".join(d.value.to_string() for d in at.dataframe)
+    assert "[judge]" in frames and "not run" not in frames and "FAIL" not in frames
+    assert real_mode  # the judge was actually asked
+
+
+def test_a_judge_that_cannot_start_is_a_note_not_a_failed_run(real_mode, monkeypatch):
+    def broken():
+        raise RuntimeError("no judge key")
+
+    monkeypatch.setattr("planner.judge.make_judge_client", broken)
+    at = build_in_real_mode()
+    assert not at.exception, at.exception
+    assert any("The judge could not run" in w.value and "no judge key" in w.value for w in at.warning)
+    assert "not run" in "".join(d.value.to_string() for d in at.dataframe)
+
+
+def test_an_edited_request_is_not_judged_or_graded_against_the_cases_answers(real_mode):
+    at = build_in_real_mode("A different request entirely, $5,000,000.")
+    assert real_mode == []  # no judge calls: the case's answers don't apply to this request
