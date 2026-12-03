@@ -16,6 +16,14 @@ from planner.demo import has_canned, scripted_client
 from planner.tasks import TASKS
 
 
+JUDGE_PREFIX = "[judge]"
+
+
+def graded_by(check: Check) -> str:
+    """Who decides pass or fail: plain code, or a judge model (its checks are labeled [judge])."""
+    return "judge model" if check.name.startswith(JUDGE_PREFIX) else "code"
+
+
 @dataclass(frozen=True)
 class TaskRow:
     task_id: str
@@ -23,6 +31,8 @@ class TaskRow:
     phase: str
     passed: int
     total: int  # 0 means this case has no check for the task
+    uses_model: bool = False  # a model produces the output this task's checks grade
+    graded_by: str = ""  # "code", "judge model" or "code + judge model"; empty when not checked
 
     @property
     def result(self) -> str:
@@ -43,16 +53,21 @@ def task_rows(checks: list[Check]) -> list[TaskRow]:
     rows = []
     for t in TASKS:
         mine = [c for c in checks if c.task == t.id]
-        rows.append(TaskRow(t.id, t.name, t.phase, sum(c.passed for c in mine), len(mine)))
+        graders = {graded_by(c) for c in mine}
+        rows.append(TaskRow(t.id, t.name, t.phase, sum(c.passed for c in mine), len(mine), t.uses_model,
+                            " + ".join(sorted(graders, key=lambda g: g != "code"))))
     return rows
 
 
 def check_rows(checks: list[Check]) -> list[dict[str, str]]:
     """One row per check, grouped by task in the doc's order."""
     names = {t.id: t.name for t in TASKS}
+    uses_model = {t.id: t.uses_model for t in TASKS}
     order = {t.id: i for i, t in enumerate(TASKS)}
     return [
-        {"Result": "pass" if c.passed else "FAIL", "Task": names[c.task], "Check": c.name, "Detail": c.detail}
+        {"Result": "pass" if c.passed else "FAIL", "Graded by": graded_by(c),
+         "Grades": "model output" if uses_model[c.task] else "plain code",
+         "Task": names[c.task], "Check": c.name, "Detail": c.detail}
         for c in sorted(checks, key=lambda c: order[c.task])  # stable: checks stay in run order within a task
     ]
 

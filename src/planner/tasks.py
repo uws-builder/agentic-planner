@@ -23,23 +23,24 @@ class Task:
     id: str
     name: str
     phase: str
+    uses_model: bool = False  # does a model produce the output this task's checks grade?
 
 
 TASKS: tuple[Task, ...] = (
     Task("read_rfp", "Read the uploaded brief or RFP", GATHER),
     Task("load_guidelines", "Load advertiser and brand guidelines", GATHER),
     Task("load_agency_rules", "Load agency rules", GATHER),
-    Task("compile_rules", "Compile guideline and agency-rule prose into rules (at upload)", GATHER),
+    Task("compile_rules", "Compile guideline and agency-rule prose into rules (at upload)", GATHER, uses_model=True),
     Task("load_commitments", "Load existing commitments", GATHER),
-    Task("extract_candidates", "Extract candidate values from chat and RFP", INTERPRET),
+    Task("extract_candidates", "Extract candidate values from chat and RFP", INTERPRET, uses_model=True),
     Task("reconcile_candidates", "Reconcile candidates across sources", INTERPRET),
-    Task("resolve_goal", "Resolve the goal", RESOLVE),
-    Task("resolve_budget", "Resolve the budget", RESOLVE),
-    Task("resolve_flight_dates", "Resolve the flight dates", RESOLVE),
-    Task("resolve_audience", "Resolve the audience in plain language", RESOLVE),
-    Task("map_audience", "Map the audience to catalog segments", RESOLVE),
-    Task("map_publishers", "Map restricted publishers to catalog entries", RESOLVE),
-    Task("identify_tiers", "Identify budget tiers or scenarios", RESOLVE),
+    Task("resolve_goal", "Resolve the goal", RESOLVE, uses_model=True),
+    Task("resolve_budget", "Resolve the budget", RESOLVE, uses_model=True),
+    Task("resolve_flight_dates", "Resolve the flight dates", RESOLVE, uses_model=True),
+    Task("resolve_audience", "Resolve the audience in plain language", RESOLVE, uses_model=True),
+    Task("map_audience", "Map the audience to catalog segments", RESOLVE, uses_model=True),
+    Task("map_publishers", "Map restricted publishers to catalog entries", RESOLVE, uses_model=True),
+    Task("identify_tiers", "Identify budget tiers or scenarios", RESOLVE, uses_model=True),
     Task("compose_constraints", "Compose constraints", RESOLVE),
     Task("confirm_summary", "Confirm the summary with the user", CONFIRM),
 )

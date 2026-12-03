@@ -929,10 +929,18 @@ def render_evals() -> None:
             "They grade the example case as saved, not any edits you made to the request."
         )
         st.markdown(eval_summary(checks))
+        st.caption(
+            "**Graded by** says who decides pass or fail: plain code (exact match, rules, math) or a "
+            "judge model (checks labeled `[judge]`, only run with `--judge`). **Model involved** says "
+            "whether a model produces the output being graded. Here that output is a saved reply; "
+            "with `--live` the model writes it fresh."
+        )
         tab_tasks, tab_checks, tab_expected = st.tabs(["By task", "Every check", "What it expects"])
         with tab_tasks:
             st.dataframe(
-                [{"Result": r.result, "Task": r.name, "Phase": r.phase} for r in task_rows(checks)],
+                [{"Result": r.result, "Task": r.name, "Model involved": "yes" if r.uses_model else "no",
+                  "Graded by": r.graded_by or "-", "Phase": r.phase}
+                 for r in task_rows(checks)],
                 hide_index=True, use_container_width=True, height=35 * (len(TASKS) + 1) + 3,
             )
         with tab_checks:

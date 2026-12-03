@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 from planner.cases import CASES_DIR, discover_case_dirs, load_case
 from planner.checks import Check, failures, run_case
 from planner.demo import has_canned, scripted_client
-from planner.eval_report import check_rows, expected_for_display, free_eval, summary, task_rows
+from planner.eval_report import check_rows, expected_for_display, free_eval, graded_by, summary, task_rows
 from planner.tasks import TASKS
 
 APP = str(Path(__file__).resolve().parent.parent / "src" / "planner" / "ui" / "streamlit_app.py")
@@ -63,7 +63,8 @@ def test_check_rows_carry_name_result_and_detail_in_task_order():
     checks = [Check("map_audience", "later", True), Check("read_rfp", "first", False, "because")]
     rows = check_rows(checks)
     assert [r["Check"] for r in rows] == ["first", "later"]
-    assert rows[0] == {"Task": TASKS[0].name, "Check": "first", "Result": "FAIL", "Detail": "because"}
+    assert rows[0] == {"Result": "FAIL", "Graded by": "code", "Grades": "plain code",
+                       "Task": TASKS[0].name, "Check": "first", "Detail": "because"}
 
 
 def test_summary_counts_checks_and_tasks():
@@ -75,6 +76,34 @@ def test_expected_values_hide_the_working_note():
     c = case("chat_uncovered_trait")
     assert c.expected.get("draft") is True and "draft" not in expected_for_display(c)
     assert expected_for_display(c)["audience_uncovered_contains"] == ["pickleball"]
+
+
+def test_a_check_is_graded_by_code_unless_it_is_labeled_judge():
+    assert graded_by(Check("map_audience", "recall", True)) == "code"
+    assert graded_by(Check("map_audience", "[judge] every trait is covered", True)) == "judge model"
+
+
+def test_the_free_eval_has_no_judge_checks():
+    assert {r["Graded by"] for r in check_rows(free_eval(case()))} == {"code"}
+
+
+def test_a_task_graded_by_both_says_so():
+    rows = {r.task_id: r for r in task_rows([Check("map_audience", "recall", True),
+                                             Check("map_audience", "[judge] relevant", True)])}
+    assert rows["map_audience"].graded_by == "code + judge model"
+    assert rows["read_rfp"].graded_by == ""  # not checked, so nothing grades it
+
+
+def test_tasks_say_whether_a_model_produces_what_they_grade():
+    uses = {t.id: t.uses_model for t in TASKS}
+    assert uses["extract_candidates"] and uses["map_audience"] and uses["identify_tiers"]
+    assert not uses["compose_constraints"] and not uses["load_commitments"] and not uses["reconcile_candidates"]
+
+
+def test_check_rows_say_what_each_check_grades():
+    rows = {r["Check"]: r for r in check_rows(free_eval(case()))}
+    assert rows["text was extracted from the PDF"]["Grades"] == "plain code"
+    assert rows["advertiser matches expected"]["Grades"] == "model output"
 
 
 # ---- in the app --------------------------------------------------------------
@@ -108,7 +137,7 @@ def test_the_expander_shows_the_case_and_its_checks():
     assert "summit_ridge_clean" in text and "checks pass, covering" in text
     assert len(exp.tabs) == 3
     frames = [d.value for d in at.dataframe]
-    assert any("Task" in f.columns and "Phase" in f.columns for f in frames)
+    assert any({"Task", "Phase", "Model involved", "Graded by"} <= set(f.columns) for f in frames)
     assert any("Check" in f.columns and "Result" in f.columns for f in frames)
     assert "FAIL" not in "".join(f.to_string() for f in frames)
 

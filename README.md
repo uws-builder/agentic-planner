@@ -114,7 +114,9 @@ reviewer instead of guessing quietly.
 - A task-by-case eval grid with code-graded and judge-graded checks (below), and commit safeguards.
 - An **Evals** panel at the bottom of the Input, Verify and Plan screens, collapsed by default:
   the selected example case's checks by task, every individual check with its result, and the
-  right answers the case is graded against. It runs on saved replies, so it is free.
+  right answers the case is graded against. It says who grades each check (plain code, or a
+  judge model) and whether a model produces the output being graded. It runs on saved replies,
+  so it is free.
 
 ## What is not built yet
 
