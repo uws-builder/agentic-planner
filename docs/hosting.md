@@ -23,7 +23,8 @@ python3 -m venv .venv
 .venv/bin/streamlit run app.py
 ```
 
-Open http://localhost:8501. Pick an example case in the sidebar, then **Build media plan**.
+While that is running, open `http://localhost:8501` in your browser (a page on your own computer,
+so it only works while the command is running). Pick an example case in the sidebar, then **Build media plan**.
 Try `chat_missing_budget`, `chat_two_goals`, `chat_budget_tiers` and `chat_publisher_aliases`
 to see the agent ask, warn or branch, and **Add rules from a document** to see the prose-rules
 review.
@@ -51,7 +52,7 @@ line, which overrides the file (checked).
 
 ## Before you make the repo public
 
-- `docs/spec.md` is an old skeleton full of "TBD". Update or delete it.
+- The old `docs/spec.md` skeleton has been removed; the design lives in the README and the PRD doc.
 - Commit history uses a private (noreply) address, and no key has ever been committed. The
   pre-commit hook in `githooks/` keeps it that way once you run `git config core.hooksPath githooks`.
 - Commit trailers name Claude as co-author, and your GitHub username is visible.

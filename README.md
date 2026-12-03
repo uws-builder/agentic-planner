@@ -17,8 +17,9 @@ python3 -m venv .venv
 .venv/bin/streamlit run app.py
 ```
 
-Then open http://localhost:8501, pick an example case in the sidebar and press **Build media
-plan**. To try it in the browser (Codespaces) or host a link for others, see
+Once that is running, open `http://localhost:8501` in your browser (it is a page on your own
+computer, so it only works while the command above is running), pick an example case in the
+sidebar and press **Build media plan**. To try it in the browser (Codespaces) or host a link for others, see
 [docs/hosting.md](docs/hosting.md).
 
 ## The core idea: the model reads, the harness enforces
