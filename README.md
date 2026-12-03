@@ -112,6 +112,9 @@ reviewer instead of guessing quietly.
 - A rules screen (sidebar: **Add rules from a document**): compile a document, review each
   proposed rule, save; the reviewed rules apply to plans for the rest of the session.
 - A task-by-case eval grid with code-graded and judge-graded checks (below), and commit safeguards.
+- An **Evals** panel at the bottom of the Input, Verify and Plan screens, collapsed by default:
+  the selected example case's checks by task, every individual check with its result, and the
+  right answers the case is graded against. It runs on saved replies, so it is free.
 
 ## What is not built yet
 
@@ -203,6 +206,7 @@ src/planner/
   plan.py                 dummy plan generator with commitment floors
   tasks.py, checks.py     the task registry and the checks tagged to it
   evals.py, cases.py      scoring and case loading
+  eval_report.py          a case's checks laid out for the UI's Evals panel
   ui/streamlit_app.py     the three screens
 scripts/run_evals.py      the eval grid
 cases/                    eval cases: inputs, expected values, canned replies

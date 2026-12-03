@@ -21,6 +21,13 @@ APP = str(Path(__file__).resolve().parent.parent / "src" / "planner" / "ui" / "s
 TIMEFRAME = {"start": "2027-03-01", "end": "2027-08-22"}
 
 
+EVALS_TABS = {"By task", "Every check", "What it expects"}  # the collapsed evals panel's own tabs
+
+
+def plan_tabs(at):
+    return [t for t in at.tabs if t.label not in EVALS_TABS]
+
+
 def cm(publisher, amount, deal="PG", id="c", start="2027-03-01", end="2027-08-22"):
     return Commitment.from_dict({"id": id, "publisher": publisher, "deal_type": deal,
                                  "remaining_usd": amount, "start": start, "end": end})
@@ -202,7 +209,7 @@ def open_case(name="summit_ridge_clean") -> AppTest:
 
 def page(at: AppTest) -> str:
     parts = [m.value for m in at.markdown] + [c.value for c in at.caption]
-    parts += [w.value for w in at.warning] + [e.value for e in at.error] + [t.label for t in at.tabs]
+    parts += [w.value for w in at.warning] + [e.value for e in at.error] + [t.label for t in plan_tabs(at)]
     return "\n".join(parts)
 
 
@@ -246,4 +253,4 @@ def test_a_budget_option_below_the_floors_is_flagged_and_skipped_while_others_ar
     assert "Lower: $400,000 is below your existing commitments ($500,000)" in page(at)
     to_plan(at)
     assert "Lower: $400,000: Your existing commitments add up to $500,000" in page(at)
-    assert [t.label for t in at.tabs] == ["Middle: $600,000", "Higher: $800,000"]
+    assert [t.label for t in plan_tabs(at)] == ["Middle: $600,000", "Higher: $800,000"]

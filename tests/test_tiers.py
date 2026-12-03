@@ -21,6 +21,13 @@ CASE = "chat_budget_tiers"
 APP = str(__import__("pathlib").Path(__file__).resolve().parent.parent / "src/planner/ui/streamlit_app.py")
 
 
+EVALS_TABS = {"By task", "Every check", "What it expects"}  # the collapsed evals panel's own tabs
+
+
+def plan_tabs(at):
+    return [t for t in at.tabs if t.label not in EVALS_TABS]
+
+
 @pytest.fixture(autouse=True)
 def no_demo_delay(monkeypatch):
     monkeypatch.setenv("PLANNER_DEMO_DELAY", "0")
@@ -140,7 +147,7 @@ def open_case(name: str) -> AppTest:
 
 def text(at: AppTest) -> str:
     parts = [m.value for m in at.markdown] + [c.value for c in at.caption] + [w.value for w in at.warning]
-    parts += [t.label for t in at.tabs]
+    parts += [t.label for t in plan_tabs(at)]
     return "\n".join(parts)
 
 
@@ -164,7 +171,7 @@ def test_the_plan_screen_has_one_plan_per_picked_tier_each_with_its_own_total():
     at = open_case(CASE)
     at.button(key="create_plan").click().run()
     assert not at.exception, at.exception
-    assert [t.label for t in at.tabs] == ["Lower: $400,000", "Middle: $600,000", "Higher: $800,000"]
+    assert [t.label for t in plan_tabs(at)] == ["Lower: $400,000", "Middle: $600,000", "Higher: $800,000"]
     tables = [m.value for m in at.markdown if "| Publisher" in m.value or "Total" in m.value]
     for amount in ("$400,000", "$600,000", "$800,000"):
         assert any(amount in t for t in tables), amount
@@ -178,7 +185,7 @@ def test_picking_one_tier_gives_a_single_plan_without_tabs():
     at.multiselect(key="tiers_choice").set_value(["Middle: $600,000"]).run()
     at.button(key="create_plan").click().run()
     assert not at.exception, at.exception
-    assert len(at.tabs) == 0
+    assert len(plan_tabs(at)) == 0
     assert any("$600,000" in m.value for m in at.markdown)
 
 

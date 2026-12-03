@@ -41,6 +41,7 @@ from planner.compile import (
 from planner.config import load_env
 from planner.context import build_context
 from planner.demo import DEMO_CASES, compile_client, has_canned, scripted_client
+from planner.eval_report import check_rows, expected_for_display, free_eval, summary as eval_summary, task_rows
 from planner.model import AnthropicClient, ModelCallError
 from planner.names import norm_name
 from planner.publishers import Publisher, exclusion_names, map_publishers
@@ -57,6 +58,7 @@ from planner.services import (
     OverridingAgencyRules,
     OverridingGuidelines,
 )
+from planner.tasks import TASKS
 from planner.summarize import (
     LABELS,
     NEEDS_INPUT,
@@ -901,6 +903,47 @@ def screen_rules() -> None:
     st.button("← Back", key="back_from_rules", on_click=go, args=("input",))
 
 
+@st.cache_data(show_spinner=False)
+def cached_free_eval(case_name: str):
+    return free_eval(CASES[case_name])
+
+
+def render_evals() -> None:
+    """The evals for the selected example case, collapsed so it never gets in the way. It runs
+    the same checks as scripts/run_evals.py, on the case's saved replies (free, no model call)."""
+    case = CASES.get(st.session_state["case_name"])
+    with st.expander("Evals: how this case is graded"):
+        if case is None:
+            st.caption("Evals compare the result with known right answers, which only the example "
+                       "cases have. Pick an example case to see its evals.")
+            return
+        checks = cached_free_eval(case.name)
+        if checks is None:
+            st.caption("This case has no saved replies to grade for free. "
+                       "Run `scripts/run_evals.py --live` to grade it with the real model.")
+            return
+        st.markdown(f"**{case.name}**: {case.description}")
+        st.caption(
+            "These are the same checks `scripts/run_evals.py` runs, on this case's saved replies "
+            "(free). They prove the code around the model. Only a live run measures the model. "
+            "They grade the example case as saved, not any edits you made to the request."
+        )
+        st.markdown(eval_summary(checks))
+        tab_tasks, tab_checks, tab_expected = st.tabs(["By task", "Every check", "What it expects"])
+        with tab_tasks:
+            st.dataframe(
+                [{"Result": r.result, "Task": r.name, "Phase": r.phase} for r in task_rows(checks)],
+                hide_index=True, use_container_width=True, height=35 * (len(TASKS) + 1) + 3,
+            )
+        with tab_checks:
+            rows = check_rows(checks)
+            st.dataframe(rows, hide_index=True, use_container_width=True, height=min(35 * (len(rows) + 1) + 3, 420),
+                         column_config={"Result": st.column_config.TextColumn(width="small")})
+        with tab_expected:
+            st.caption("The right answers this case is graded against.")
+            st.json(expected_for_display(case), expanded=1)
+
+
 def scroll_to_top_on_screen_change() -> None:
     """Streamlit keeps the scroll position across reruns; a new screen should start at the top."""
     if st.session_state.get("_shown_phase") != phase:
@@ -932,3 +975,5 @@ with root.container():
             screen_verify(current_run)
         else:
             screen_plan(current_run)
+    if phase in ("input", "verify", "plan"):
+        render_evals()
